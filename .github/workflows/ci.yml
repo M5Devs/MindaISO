@@ -283,9 +283,36 @@ jobs:
         run: |
           set -euo pipefail
           export HOMEBREW_NO_AUTO_UPDATE=1
-          brew install cmake ninja libarchive xz
-          brew install libisofs || true
-          brew install libburn || true
+          if [ "$(uname -m)" = "x86_64" ]; then
+            # Homebrew publishes no Intel macOS bottles for libarchive or its
+            # compression dependencies. Build a minimal static libarchive
+            # instead of compiling the full formula dependency tree.
+            curl -fsSL \
+              https://github.com/libarchive/libarchive/releases/download/v3.8.1/libarchive-3.8.1.tar.gz \
+              -o "$RUNNER_TEMP/libarchive.tar.gz"
+            tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/libarchive.tar.gz"
+            cmake -S "$RUNNER_TEMP/libarchive-3.8.1" \
+              -B "$RUNNER_TEMP/libarchive-build" -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/libarchive" \
+              -DBUILD_SHARED_LIBS=OFF -DENABLE_TEST=OFF \
+              -DENABLE_OPENSSL=OFF -DENABLE_LIBXML2=OFF -DENABLE_EXPAT=OFF \
+              -DENABLE_LZMA=OFF -DENABLE_BZip2=OFF -DENABLE_LZ4=OFF \
+              -DENABLE_ZSTD=OFF -DENABLE_ACL=OFF -DENABLE_XATTR=OFF \
+              -DENABLE_ICONV=OFF
+            cmake --build "$RUNNER_TEMP/libarchive-build" --parallel
+            mkdir -p "$RUNNER_TEMP/libarchive/include" "$RUNNER_TEMP/libarchive/lib"
+            cp "$RUNNER_TEMP/libarchive-3.8.1/libarchive/archive.h" \
+              "$RUNNER_TEMP/libarchive-3.8.1/libarchive/archive_entry.h" \
+              "$RUNNER_TEMP/libarchive/include/"
+            cp "$RUNNER_TEMP/libarchive-build/libarchive/libarchive.a" \
+              "$RUNNER_TEMP/libarchive/lib/"
+            echo "LIBARCHIVE_PREFIX=$RUNNER_TEMP/libarchive" >> "$GITHUB_ENV"
+          else
+            brew install libarchive xz
+            brew install libisofs || true
+            brew install libburn || true
+          fi
           python3 -m venv "$RUNNER_TEMP/aqt-venv"
           "$RUNNER_TEMP/aqt-venv/bin/python" -m pip install -q aqtinstall
           "$RUNNER_TEMP/aqt-venv/bin/python" -m aqt install-qt mac desktop 6.12.1 clang_64 \
@@ -298,6 +325,10 @@ jobs:
           QT_PREFIX="${QT_ROOT:-$(brew --prefix qt@6 2>/dev/null || brew --prefix qt)}"
           PREFIXES="$QT_PREFIX"
           PKG_PATHS=""
+          if [ -n "${LIBARCHIVE_PREFIX:-}" ]; then
+            PREFIXES="$PREFIXES;$LIBARCHIVE_PREFIX"
+            PKG_PATHS="$PKG_PATHS:$LIBARCHIVE_PREFIX/lib/pkgconfig"
+          fi
           for pkg in libarchive xz libisofs libburn; do
             if brew list --versions "$pkg" >/dev/null 2>&1; then
               PREFIXES="$PREFIXES;$(brew --prefix "$pkg")"
