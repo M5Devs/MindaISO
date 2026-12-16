@@ -34,8 +34,9 @@ compile_commands.json
 *.pdb
 *.ilk
 *.exp
-mindaiso-cli
+mindaiso
 mindaiso-gui
+MindaISO-GUI
 
 # Test / sanitizer artifacts
 *.gcda

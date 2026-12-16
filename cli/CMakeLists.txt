@@ -1,11 +1,11 @@
-add_executable(mindaiso-cli
+add_executable(mindaiso
     main.cpp
 )
 
-target_link_libraries(mindaiso-cli PRIVATE mindaiso::mindaiso)
+target_link_libraries(mindaiso PRIVATE mindaiso::mindaiso)
 
-target_compile_features(mindaiso-cli PRIVATE cxx_std_20)
+target_compile_features(mindaiso PRIVATE cxx_std_20)
 
-mindaiso_apply_common_flags(mindaiso-cli)
+mindaiso_apply_common_flags(mindaiso)
 
-install(TARGETS mindaiso-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS mindaiso RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

@@ -1,4 +1,4 @@
-// mindaiso-cli - fast command-line frontend for libmindaiso.
+// mindaiso - fast command-line frontend for libmindaiso.
 //
 // Supports human-readable output and a machine-readable `--json` mode with a
 // single consistent envelope: {"ok":true,...} on success and
@@ -98,8 +98,8 @@ void report_error(const minda_error_t &err, bool json)
 void print_usage()
 {
     std::printf(
-        "mindaiso-cli %s - disc image Swiss Army knife\n\n"
-        "Usage: mindaiso-cli [--json] [--overwrite] [--track N] <command> ...\n\n"
+        "mindaiso %s - disc image Swiss Army knife\n\n"
+        "Usage: mindaiso [--json] [--overwrite] [--track N] <command> ...\n\n"
         "Commands:\n"
         "  info <image>              Show format, size and capabilities\n"
         "  detect <image>            Print the detected format\n"

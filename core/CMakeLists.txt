@@ -125,40 +125,41 @@ if(MINDA_ENABLE_GPL)
     list(APPEND MINDAISO_LIB_OBJECTS $<TARGET_OBJECTS:mindaiso_gpl_objs>)
 endif()
 
-add_library(mindaiso ${MINDAISO_LIB_OBJECTS})
-add_library(mindaiso::mindaiso ALIAS mindaiso)
+add_library(mindaiso_lib ${MINDAISO_LIB_OBJECTS})
+add_library(mindaiso::mindaiso ALIAS mindaiso_lib)
 
-target_include_directories(mindaiso
+target_include_directories(mindaiso_lib
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 if(MINDA_ENABLE_GPL)
-    target_compile_definitions(mindaiso INTERFACE MINDA_ENABLE_GPL)
+    target_compile_definitions(mindaiso_lib INTERFACE MINDA_ENABLE_GPL)
 endif()
 
-set_target_properties(mindaiso PROPERTIES
+set_target_properties(mindaiso_lib PROPERTIES
     C_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
     VERSION ${PROJECT_VERSION}
     SOVERSION ${MINDAISO_ABI_VERSION}
     OUTPUT_NAME mindaiso
+    EXPORT_NAME mindaiso
 )
 
-target_link_libraries(mindaiso PRIVATE LibArchive::LibArchive Threads::Threads)
+target_link_libraries(mindaiso_lib PRIVATE LibArchive::LibArchive Threads::Threads)
 if(MINDA_ENABLE_GPL)
-    target_link_libraries(mindaiso PRIVATE ZLIB::ZLIB ${MINDA_ISOFS_LIBRARY})
+    target_link_libraries(mindaiso_lib PRIVATE ZLIB::ZLIB ${MINDA_ISOFS_LIBRARY})
     if(LibLZMA_FOUND)
-        target_link_libraries(mindaiso PRIVATE LibLZMA::LibLZMA)
+        target_link_libraries(mindaiso_lib PRIVATE LibLZMA::LibLZMA)
     else()
         target_include_directories(mindaiso_gpl_objs PRIVATE
             ${MINDA_LZMA_INCLUDE_DIR})
-        target_link_libraries(mindaiso PRIVATE ${MINDA_LZMA_LIBRARY})
+        target_link_libraries(mindaiso_lib PRIVATE ${MINDA_LZMA_LIBRARY})
     endif()
 endif()
 
 # Install rules.
-install(TARGETS mindaiso
+install(TARGETS mindaiso_lib
         EXPORT mindaisoTargets
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
