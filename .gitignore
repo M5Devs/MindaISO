@@ -1,0 +1,84 @@
+# Build output
+build/
+build-*/
+cmake-build-*/
+out/
+install/
+_deps/
+CMakeUserPresets.json
+
+# CMake artifacts
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+*.cmake.stamp
+compile_commands.json
+.ninja_deps
+.ninja_log
+*.ninja
+
+# Compiled objects / libraries / binaries
+*.o
+*.obj
+*.lo
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.pdb
+*.ilk
+*.exp
+mindaiso-cli
+mindaiso-gui
+
+# Test / sanitizer artifacts
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+*.profdata
+*.su
+*.log
+core.*
+asan.*
+ubsan.*
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*~
+.cache/
+.clangd/
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Local runtime data
+*.iso
+*.cue
+*.bin
+*.daa
+*.uif
+*.nrg
+*.mdf
+*.mds
+*.cdi
+!tests/data/**/*.iso
+
+# Third-party reference clones: we adapt code into core/ with attribution,
+# we do not commit the upstream trees. See third_party/ATTRIBUTION.md for
+# the exact upstream URL + commit SHA each module was derived from.
+third_party/*/
+!third_party/README.md
+!third_party/ATTRIBUTION.md
+
+# Agent-local memory / runtime state
+.openhands/

@@ -1,0 +1,108 @@
+/*
+ * Test-only ISO mastering helper.
+ *
+ * Compiled as C so it sees libburn's complete struct burn_source (the C++
+ * headers only forward-declare it), then masters an ISO with libisofs.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include <stdint.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <string.h>
+#include <libburn/libburn.h>
+#include <libisofs/libisofs.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+
+int minda_test_master_iso(const char *iso_path, const char *const *host_paths,
+                          int count);
+
+int minda_test_master_iso(const char *iso_path, const char *const *host_paths,
+                          int count)
+{
+    if (iso_init() < 0) {
+        return -8;
+    }
+    IsoImage *image = NULL;
+    if (iso_image_new("mindaiso-test", &image) < 0 || image == NULL) {
+        return -1;
+    }
+    IsoDir *root = iso_image_get_root(image);
+    for (int i = 0; i < count; ++i) {
+        struct stat st;
+        if (stat(host_paths[i], &st) != 0) {
+            iso_image_unref(image);
+            return -2;
+        }
+        if (S_ISDIR(st.st_mode)) {
+            const char *base = strrchr(host_paths[i], '/');
+            base = (base != NULL) ? base + 1 : host_paths[i];
+            IsoDir *sub = NULL;
+            if (iso_tree_add_new_dir(root, base, &sub) <= 0 || sub == NULL ||
+                iso_tree_add_dir_rec(image, sub, host_paths[i]) <= 0) {
+                iso_image_unref(image);
+                return -2;
+            }
+        } else if (iso_tree_add_node(image, root, host_paths[i], NULL) <= 0) {
+            iso_image_unref(image);
+            return -2;
+        }
+    }
+    IsoWriteOpts *opts = NULL;
+    if (iso_write_opts_new(&opts, 0) < 0 || opts == NULL) {
+        iso_image_unref(image);
+        return -3;
+    }
+    (void)iso_write_opts_set_rockridge(opts, 1);
+    (void)iso_write_opts_set_joliet(opts, 1);
+
+    struct burn_source *bs = NULL;
+    if (iso_image_create_burn_source(image, opts, &bs) < 0 || bs == NULL) {
+        iso_write_opts_free(opts);
+        iso_image_unref(image);
+        return -4;
+    }
+    FILE *out = fopen(iso_path, "wb");
+    if (out == NULL) {
+        if (--bs->refcount <= 0) {
+            if (bs->free_data != NULL) {
+                bs->free_data(bs);
+            }
+            free(bs);
+        }
+        iso_write_opts_free(opts);
+        iso_image_unref(image);
+        return -5;
+    }
+
+    unsigned char buf[2048];
+    int rc = 0;
+    for (;;) {
+        int n = (bs->read != NULL) ? bs->read(bs, buf, (int)sizeof buf)
+                                   : bs->read_xt(bs, buf, (int)sizeof buf);
+        if (n < 0) {
+            rc = -6;
+            break;
+        }
+        if (n == 0) {
+            break;
+        }
+        if (fwrite(buf, 1, (size_t)n, out) != (size_t)n) {
+            rc = -7;
+            break;
+        }
+    }
+    (void)fclose(out);
+
+    if (--bs->refcount <= 0) {
+        if (bs->free_data != NULL) {
+            bs->free_data(bs);
+        }
+        free(bs);
+    }
+    iso_write_opts_free(opts);
+    iso_image_unref(image);
+    return rc;
+}
