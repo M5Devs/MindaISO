@@ -319,10 +319,24 @@ documented with upstream URL and commit SHA in
 [`third_party/ATTRIBUTION.md`](third_party/ATTRIBUTION.md). Reference clones
 live in `third_party/` for study but are intentionally not committed.
 
+## Real-world validation
+
+The current build was exercised against real archive.org images: Tiny Core
+Linux (ISO 9660/El Torito), FreeDOS 1.44M/1.2M/720K floppies, KolibriOS
+(FAT12) and an Intel SSD BIN/CUE disc. Results, exact checksums, CLI output
+and the El Torito before/after check are in
+[`docs/real-world-testing.md`](docs/real-world-testing.md). A 62-second live
+screen recording of the CLI and GUI is in
+[`docs/media/mindaiso-real-world-demo.mp4`](docs/media/mindaiso-real-world-demo.mp4).
+
 ## Limitations
 
 - ISO editing is an **extract → mutate → remaster** cycle, not in-place
   sector editing. Large images therefore need temporary disk space.
+- ISO remastering preserves El Torito boot records and boot images, but not
+  the isohybrid system area (the first 512 bytes of sector 0). Hybrid USB
+  boot therefore needs an `isohybrid` pass after editing; CD/DVD El Torito
+  boot is unaffected.
 - UDF, Blu-ray, audio-CD extraction and some exotic subchannel formats are
   not implemented yet.
 - El Torito boot records are preserved for the supported ISO editing path;
