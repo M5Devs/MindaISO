@@ -175,5 +175,6 @@ const minda_format_handler_t minda_handler_nrg = {
     MINDA_FORMAT_NRG,
     "nrg",
     nrg_to_iso,
-    nrg_probe
+    nrg_probe,
+    NULL, NULL, NULL, NULL
 };

@@ -17,6 +17,7 @@
 # ---------------------------------------------------------------------------
 find_package(LibArchive REQUIRED)
 find_package(ZLIB REQUIRED)
+find_package(Threads REQUIRED)
 
 find_package(LibLZMA QUIET)
 if(NOT LibLZMA_FOUND)
@@ -51,12 +52,27 @@ set(MINDAISO_CORE_SOURCES
     src/mindaiso_api.c
     src/iso/archive.c
     src/iso/iso_probe.c
+    src/floppy/floppy.c
+    src/floppy/fatfs/ff.c
+    src/floppy/fatfs/ffunicode.c
 )
+
+if(MSVC)
+    set_source_files_properties(
+        src/floppy/fatfs/ff.c src/floppy/fatfs/ffunicode.c
+        PROPERTIES COMPILE_OPTIONS "/w")
+else()
+    set_source_files_properties(
+        src/floppy/fatfs/ff.c src/floppy/fatfs/ffunicode.c
+        PROPERTIES COMPILE_OPTIONS "-w")
+endif()
 
 add_library(mindaiso_core_objs OBJECT ${MINDAISO_CORE_SOURCES})
 target_include_directories(mindaiso_core_objs
     PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/floppy
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/floppy/fatfs
 )
 target_compile_definitions(mindaiso_core_objs PRIVATE MINDAISO_BUILDING_LIBRARY)
 if(MINDA_ENABLE_GPL)
@@ -82,6 +98,7 @@ if(MINDA_ENABLE_GPL)
         src/gpl/converters/daa.c
         src/gpl/converters/uif.c
         src/gpl/iso/isofs_edit.c
+        src/gpl/iso/eltorito.c
     )
     add_library(mindaiso_gpl_objs OBJECT ${MINDAISO_GPL_SOURCES})
     target_include_directories(mindaiso_gpl_objs
@@ -128,7 +145,7 @@ set_target_properties(mindaiso PROPERTIES
     OUTPUT_NAME mindaiso
 )
 
-target_link_libraries(mindaiso PRIVATE LibArchive::LibArchive)
+target_link_libraries(mindaiso PRIVATE LibArchive::LibArchive Threads::Threads)
 if(MINDA_ENABLE_GPL)
     target_link_libraries(mindaiso PRIVATE ZLIB::ZLIB ${MINDA_ISOFS_LIBRARY})
     if(LibLZMA_FOUND)

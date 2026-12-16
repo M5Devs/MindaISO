@@ -134,5 +134,6 @@ const minda_format_handler_t minda_handler_cdi = {
     MINDA_FORMAT_CDI,
     "cdi",
     cdi_to_iso,
-    cdi_probe
+    cdi_probe,
+    NULL, NULL, NULL, NULL
 };

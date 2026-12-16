@@ -72,5 +72,6 @@ const minda_format_handler_t minda_handler_mdf = {
     MINDA_FORMAT_MDF,
     "mdf",
     mdf_to_iso,
-    mdf_probe
+    mdf_probe,
+    NULL, NULL, NULL, NULL
 };

@@ -127,6 +127,7 @@ typedef enum minda_format {
     MINDA_FORMAT_MDF,        /* Alcohol 120% Media Descriptor (.mdf/.mds)  */
     MINDA_FORMAT_CDI,        /* DiscJuggler image                          */
     MINDA_FORMAT_CDRDAO,     /* .toc/.bin (cdrdao) - reserved              */
+    MINDA_FORMAT_FLOPPY,     /* FAT12/FAT16 floppy image (.img/.ima/.vfd)  */
     MINDA_FORMAT_COUNT
 } minda_format_t;
 
@@ -357,6 +358,47 @@ MINDAISO_API minda_status_t minda_remove_file(const char *iso_path,
                                               const minda_edit_options_t *options,
                                               minda_error_t *err);
 
+
+/* ------------------------------------------------------------------ */
+/* Floppy images (FAT12/FAT16)                                        */
+/* ------------------------------------------------------------------ */
+#define MINDA_BOOT_SECTOR_SIZE 512
+
+typedef enum minda_floppy_size {
+    MINDA_FLOPPY_360K = 0,
+    MINDA_FLOPPY_720K,
+    MINDA_FLOPPY_1200K,
+    MINDA_FLOPPY_1440K,
+    MINDA_FLOPPY_2880K
+} minda_floppy_size_t;
+
+typedef struct minda_create_floppy_options {
+    minda_floppy_size_t size;       /* default: 1.44M                         */
+    int fat_bits;                   /* 0 = auto, 12 or 16                     */
+    const char *volume_label;       /* <= 11 chars, NULL for none             */
+    const char *oem_name;           /* <= 8 chars, NULL for default           */
+    int overwrite;                  /* replace an existing image (default 0)  */
+    minda_progress_fn progress;
+    void *progress_user;
+} minda_create_floppy_options_t;
+
+typedef struct minda_boot_sector_options {
+    int preserve_bpb;               /* copy bytes 3..61 from the old sector   */
+} minda_boot_sector_options_t;
+
+/* Create and format a blank FAT12/FAT16 floppy image. */
+MINDAISO_API minda_status_t minda_create_floppy(
+    const char *path, const minda_create_floppy_options_t *options,
+    minda_error_t *err);
+
+/* Read/inject the raw 512-byte boot sector. */
+MINDAISO_API minda_status_t minda_read_boot_sector(
+    const char *path, unsigned char out[MINDA_BOOT_SECTOR_SIZE],
+    minda_error_t *err);
+MINDAISO_API minda_status_t minda_write_boot_sector(
+    const char *path, const unsigned char sector[MINDA_BOOT_SECTOR_SIZE],
+    const minda_boot_sector_options_t *options, minda_error_t *err);
+
 /* ------------------------------------------------------------------ */
 /* Option defaults (declared last: all option structs are defined)     */
 /* ------------------------------------------------------------------ */
@@ -371,6 +413,8 @@ MINDAISO_API minda_list_options_t    minda_list_options_default(void);
 MINDAISO_API minda_convert_options_t minda_convert_options_default(void);
 MINDAISO_API minda_extract_options_t minda_extract_options_default(void);
 MINDAISO_API minda_edit_options_t    minda_edit_options_default(void);
+MINDAISO_API minda_create_floppy_options_t minda_create_floppy_options_default(void);
+MINDAISO_API minda_boot_sector_options_t   minda_boot_sector_options_default(void);
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -316,5 +316,6 @@ const minda_format_handler_t minda_handler_uif = {
     MINDA_FORMAT_UIF,
     "uif",
     uif_to_iso,
-    uif_probe
+    uif_probe,
+    NULL, NULL, NULL, NULL
 };

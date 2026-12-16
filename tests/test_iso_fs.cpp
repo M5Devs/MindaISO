@@ -8,7 +8,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <random>
@@ -19,6 +21,10 @@ namespace fs = std::filesystem;
 
 extern "C" int minda_test_master_iso(const char *iso_path,
                                      const char *const *host_paths, int count);
+extern "C" int minda_test_master_bootable_iso(const char *iso_path,
+                                              const char *const *host_paths,
+                                              int count, const char *boot_path,
+                                              int load_seg, int load_size);
 
 namespace {
 
@@ -58,6 +64,76 @@ void master_iso(const fs::path &iso, const std::vector<fs::path> &host_paths)
     }
     REQUIRE(minda_test_master_iso(iso.string().c_str(), ptrs.data(),
                                   static_cast<int>(ptrs.size())) == 0);
+}
+
+void master_bootable_iso(const fs::path &iso,
+                         const std::vector<fs::path> &host_paths,
+                         const std::string &boot_path, int load_seg,
+                         int load_size)
+{
+    std::vector<std::string> owned;
+    std::vector<const char *> ptrs;
+    for (const fs::path &p : host_paths) {
+        owned.push_back(p.string());
+    }
+    for (const std::string &s : owned) {
+        ptrs.push_back(s.c_str());
+    }
+    REQUIRE(minda_test_master_bootable_iso(
+                iso.string().c_str(), ptrs.data(),
+                static_cast<int>(ptrs.size()), boot_path.c_str(), load_seg,
+                load_size) == 0);
+}
+
+std::uint32_t le32(const unsigned char *p)
+{
+    return static_cast<std::uint32_t>(p[0]) |
+           (static_cast<std::uint32_t>(p[1]) << 8) |
+           (static_cast<std::uint32_t>(p[2]) << 16) |
+           (static_cast<std::uint32_t>(p[3]) << 24);
+}
+
+void check_eltorito(const fs::path &iso,
+                    const std::vector<unsigned char> &boot_image)
+{
+    std::ifstream in(iso, std::ios::binary);
+    REQUIRE(in.good());
+    std::vector<unsigned char> brvd(2048);
+    in.seekg(17 * 2048);
+    in.read(reinterpret_cast<char *>(brvd.data()), 2048);
+    REQUIRE(in.gcount() == 2048);
+    CHECK(brvd[0] == 0x00);
+    CHECK(std::memcmp(brvd.data() + 1, "CD001", 5) == 0);
+    CHECK(std::memcmp(brvd.data() + 7, "EL TORITO SPECIFICATION", 23) == 0);
+
+    const std::uint32_t catalog_lba = le32(brvd.data() + 71);
+    REQUIRE(catalog_lba != 0);
+    std::vector<unsigned char> cat(2048);
+    in.seekg(static_cast<std::streamoff>(catalog_lba) * 2048);
+    in.read(reinterpret_cast<char *>(cat.data()), 2048);
+    REQUIRE(in.gcount() == 2048);
+    CHECK(cat[0] == 0x01);
+    CHECK(cat[30] == 0x55);
+    CHECK(cat[31] == 0xAA);
+    std::uint16_t sum = 0;
+    for (std::size_t i = 0; i < 32; i += 2) {
+        sum = static_cast<std::uint16_t>(
+            sum + static_cast<std::uint16_t>(cat[i] | (cat[i + 1] << 8)));
+    }
+    CHECK(sum == 0);
+    CHECK(cat[32] == 0x88);
+    CHECK((cat[33] & 0x0F) == 0);
+    CHECK((cat[34] | (cat[35] << 8)) == 0x07C0);
+    CHECK((cat[38] | (cat[39] << 8)) == 4);
+
+    const std::uint32_t image_lba = le32(cat.data() + 40);
+    REQUIRE(image_lba != 0);
+    std::vector<unsigned char> image(boot_image.size());
+    in.seekg(static_cast<std::streamoff>(image_lba) * 2048);
+    in.read(reinterpret_cast<char *>(image.data()),
+            static_cast<std::streamsize>(image.size()));
+    REQUIRE(in.gcount() == static_cast<std::streamsize>(image.size()));
+    CHECK(image == boot_image);
 }
 
 struct Listing {
@@ -215,5 +291,49 @@ TEST_CASE("add refuses duplicates unless overwrite is set", "[iso]")
                                 (dir / "out").string().c_str(), &xopts,
                                 &err) == MINDA_OK);
     CHECK(read_text(dir / "out" / "base.txt") == "other\n");
+    cleanup(dir);
+}
+
+TEST_CASE("El Torito boot records survive editing", "[iso][eltorito]")
+{
+    const fs::path dir = make_workdir();
+    write_text(dir / "base.txt", "base\n");
+    write_text(dir / "keep.txt", "keep\n");
+
+    std::vector<unsigned char> boot(2048, 0x90);
+    const std::string magic = "MINDAISO";
+    std::copy(magic.begin(), magic.end(), boot.begin() + 16);
+    boot[510] = 0x55;
+    boot[511] = 0xAA;
+    {
+        std::ofstream out(dir / "boot.bin", std::ios::binary);
+        out.write(reinterpret_cast<const char *>(boot.data()),
+                  static_cast<std::streamsize>(boot.size()));
+    }
+
+    master_bootable_iso(dir / "boot.iso",
+                        {dir / "base.txt", dir / "keep.txt", dir / "boot.bin"},
+                        "/boot.bin", 0x07C0, 4);
+    check_eltorito(dir / "boot.iso", boot);
+
+    write_text(dir / "added.txt", "added\n");
+    minda_edit_options_t eopts = minda_edit_options_default();
+    minda_error_t err;
+    minda_error_clear(&err);
+    REQUIRE(minda_add_file((dir / "boot.iso").string().c_str(),
+                           (dir / "added.txt").string().c_str(), "/added.txt",
+                           &eopts, &err) == MINDA_OK);
+    check_eltorito(dir / "boot.iso", boot);
+    Listing l = list_iso(dir / "boot.iso");
+    CHECK(contains(l, "added.txt"));
+    CHECK(contains(l, "boot.bin"));
+
+    REQUIRE(minda_remove_file((dir / "boot.iso").string().c_str(),
+                              "/base.txt", &eopts, &err) == MINDA_OK);
+    check_eltorito(dir / "boot.iso", boot);
+    l = list_iso(dir / "boot.iso");
+    CHECK_FALSE(contains(l, "base.txt"));
+    CHECK(contains(l, "keep.txt"));
+    CHECK(contains(l, "boot.bin"));
     cleanup(dir);
 }

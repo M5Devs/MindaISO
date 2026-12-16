@@ -19,6 +19,7 @@ find_package(ZLIB REQUIRED)
 add_executable(mindaiso_tests
     test_detect.cpp
     test_status.cpp
+    test_floppy.cpp
 )
 target_link_libraries(mindaiso_tests PRIVATE
     mindaiso::mindaiso

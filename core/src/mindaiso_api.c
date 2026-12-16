@@ -236,6 +236,16 @@ minda_status_t minda_image_list(const minda_image_t *image,
         return minda_set_error(err, MINDA_E_INVALID_ARG, "image_list",
                                "image and callback must be non-NULL");
     }
+    const minda_format_handler_t *h = minda_handler_for(image->format);
+    if (h != NULL && h->list != NULL) {
+        minda_handler_ctx_t ctx;
+        ctx.src_path = image->path;
+        ctx.companion_path = image->companion[0] != '\0' ? image->companion : NULL;
+        ctx.track_index = 0;
+        ctx.progress = NULL;
+        ctx.progress_user = NULL;
+        return h->list(&ctx, options, callback, user, err);
+    }
     if (image->format == MINDA_FORMAT_ISO) {
         return minda_archive_list(image->path, options, callback, user, err);
     }
@@ -331,6 +341,16 @@ minda_status_t minda_extract_image(const char *src_path, const char *dest_dir,
                                "extract_image", "unrecognised image '%s'",
                                src_path);
     }
+    const minda_format_handler_t *h = minda_handler_for(fmt);
+    if (h != NULL && h->extract != NULL) {
+        minda_handler_ctx_t ctx;
+        ctx.src_path = src_path;
+        ctx.companion_path = (options != NULL) ? options->companion_path : NULL;
+        ctx.track_index = (options != NULL) ? options->track_index : 0;
+        ctx.progress = (options != NULL) ? options->progress : NULL;
+        ctx.progress_user = (options != NULL) ? options->progress_user : NULL;
+        return h->extract(&ctx, dest_dir, options, err);
+    }
     if (fmt == MINDA_FORMAT_ISO) {
         return minda_archive_extract(src_path, dest_dir, options, err);
     }
@@ -361,13 +381,24 @@ minda_status_t minda_add_file(const char *iso_path, const char *host_path,
         return minda_set_error(err, MINDA_E_INVALID_ARG, "add_file",
                                "iso_path, host_path and image_path are required");
     }
+    minda_format_t fmt = MINDA_FORMAT_UNKNOWN;
+    minda_status_t st = minda_detect_format_lenient(iso_path, &fmt, err);
+    if (st != MINDA_OK) {
+        return st;
+    }
+    const minda_format_handler_t *h = minda_handler_for(fmt);
+    if (h != NULL && h->add != NULL) {
+        return h->add(iso_path, host_path, image_path, options, err);
+    }
 #ifdef MINDA_ENABLE_GPL
-    return minda_isofs_add(iso_path, host_path, image_path, options, err);
-#else
-    (void)options;
-    return minda_set_error(err, MINDA_E_UNSUPPORTED_FEATURE, "add_file",
-                           "ISO editing requires a build with MINDA_ENABLE_GPL=ON");
+    if (fmt == MINDA_FORMAT_ISO) {
+        return minda_isofs_add(iso_path, host_path, image_path, options, err);
+    }
 #endif
+    (void)options;
+    return minda_set_error(err, MINDA_E_UNSUPPORTED_FORMAT, "add_file",
+                           "cannot edit '%s' (%s)", iso_path,
+                           minda_format_name(fmt));
 }
 
 minda_status_t minda_remove_file(const char *iso_path, const char *image_path,
@@ -378,11 +409,22 @@ minda_status_t minda_remove_file(const char *iso_path, const char *image_path,
         return minda_set_error(err, MINDA_E_INVALID_ARG, "remove_file",
                                "iso_path and image_path are required");
     }
+    minda_format_t fmt = MINDA_FORMAT_UNKNOWN;
+    minda_status_t st = minda_detect_format_lenient(iso_path, &fmt, err);
+    if (st != MINDA_OK) {
+        return st;
+    }
+    const minda_format_handler_t *h = minda_handler_for(fmt);
+    if (h != NULL && h->remove != NULL) {
+        return h->remove(iso_path, image_path, options, err);
+    }
 #ifdef MINDA_ENABLE_GPL
-    return minda_isofs_remove(iso_path, image_path, options, err);
-#else
-    (void)options;
-    return minda_set_error(err, MINDA_E_UNSUPPORTED_FEATURE, "remove_file",
-                           "ISO editing requires a build with MINDA_ENABLE_GPL=ON");
+    if (fmt == MINDA_FORMAT_ISO) {
+        return minda_isofs_remove(iso_path, image_path, options, err);
+    }
 #endif
+    (void)options;
+    return minda_set_error(err, MINDA_E_UNSUPPORTED_FORMAT, "remove_file",
+                           "cannot edit '%s' (%s)", iso_path,
+                           minda_format_name(fmt));
 }

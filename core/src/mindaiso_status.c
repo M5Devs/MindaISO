@@ -82,6 +82,7 @@ const char *minda_format_name(minda_format_t format)
     case MINDA_FORMAT_MDF:     return "mdf";
     case MINDA_FORMAT_CDI:     return "cdi";
     case MINDA_FORMAT_CDRDAO:  return "cdrdao";
+    case MINDA_FORMAT_FLOPPY:  return "floppy";
     default:                   return "unknown";
     }
 }
@@ -112,6 +113,9 @@ uint32_t minda_format_capabilities(minda_format_t format)
     case MINDA_FORMAT_MDF:
     case MINDA_FORMAT_CDI:
         return MINDA_CAP_READ | MINDA_CAP_CONVERT;
+    case MINDA_FORMAT_FLOPPY:
+        return MINDA_CAP_READ | MINDA_CAP_EXTRACT | MINDA_CAP_WRITE |
+               MINDA_CAP_EDIT;
     case MINDA_FORMAT_CDRDAO:
     case MINDA_FORMAT_UNKNOWN:
     default:

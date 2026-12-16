@@ -394,5 +394,6 @@ const minda_format_handler_t minda_handler_bincue = {
     MINDA_FORMAT_BINCUE,
     "bincue",
     bin_to_iso,
-    bin_probe
+    bin_probe,
+    NULL, NULL, NULL, NULL
 };

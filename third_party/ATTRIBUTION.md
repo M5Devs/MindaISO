@@ -24,14 +24,27 @@ permissive (BSD). Each ported file keeps a header noting its origin.
 
 | MindaISO module                          | Derived from                              | Notes |
 |------------------------------------------|-------------------------------------------|-------|
-| `core/src/converters/daa.c`              | `daa2iso/src/{daa2iso.c,daa_crypt.h,LzmaDec.c,tinflate.c}` | Remove `main`, globals, `exit`; expose streaming decoder. |
-| `core/src/converters/uif.c`              | `uif2iso/uif2iso.c` (+ `LzmaDec`, `Bra86`, zlib) | Remove `main`; return status codes. |
-| `core/src/converters/nrg.c`              | `imagination/src/nrg2iso/nrg2iso.c`       | Add TAO/DAO + multi-track handling. |
-| `core/src/converters/mdf.c`              | `imagination/src/mdf2iso/mdf2iso.c`       | Parse `.mds` descriptor. |
-| `core/src/converters/cdi.c`              | `imagination/src/cdi2iso/cdi2iso.c`       | Raw/PQ/CD+G sector variants. |
-| `core/src/converters/bincue.c`           | `bchunk/bchunk.c`                         | CUE parser + 2352/2336/2048 mode handling. |
+| `core/src/gpl/converters/daa.c`              | `daa2iso/src/{daa2iso.c,daa_crypt.h,LzmaDec.c,tinflate.c}` | Remove `main`, globals, `exit`; expose streaming decoder. |
+| `core/src/gpl/converters/uif.c`              | `uif2iso/uif2iso.c` (+ `LzmaDec`, `Bra86`, zlib) | Remove `main`; return status codes. |
+| `core/src/gpl/converters/nrg.c`              | `imagination/src/nrg2iso/nrg2iso.c`       | Add TAO/DAO + multi-track handling. |
+| `core/src/gpl/converters/mdf.c`              | `imagination/src/mdf2iso/mdf2iso.c`       | Parse `.mds` descriptor. |
+| `core/src/gpl/converters/cdi.c`              | `imagination/src/cdi2iso/cdi2iso.c`       | Raw/PQ/CD+G sector variants. |
+| `core/src/gpl/converters/bincue.c`           | `bchunk/bchunk.c`                         | CUE parser + 2352/2336/2048 mode handling. |
 | `core/src/iso/archive.c`                 | `libarchive` (linked)                     | list/extract ISO9660. |
-| `core/src/iso/master.c`                  | `libisofs` (linked)                       | create/edit ISO, El Torito. |
+| `core/src/gpl/iso/isofs_edit.c`          | `libisofs` (linked)                       | create/edit ISO via extract -> mutate -> re-master. |
+| `core/src/gpl/iso/eltorito.c`            | `libisofs` El Torito API/structures       | Preserve boot catalog, load segment, sector count and boot image on edit. |
+| `core/src/floppy/floppy.c`               | FatFs R0.15 (vendored) + custom diskio    | FAT12/FAT16 list/extract/add/remove, mkfs and boot-sector I/O. |
+| `core/src/floppy/fatfs/ff.c`             | FatFs R0.15 (`third_party/fatfs`)         | Vendored verbatim; local `ffconf.h` only. |
 
 When a module is ported, replace the placeholder row above with the concrete
 file list and confirm the retained copyright notices.
+
+## Vendored components (committed)
+
+| Path | Component | Version / revision | License | Notes |
+|------|-----------|--------------------|---------|-------|
+| `core/src/floppy/fatfs/ff.c`, `ff.h`, `ffunicode.c`, `diskio.h` | ChaN FatFs | R0.15 (`FFCONF_DEF 80386`), upstream `ab992fcf2926b8a1ee3f0a8f9cefb6584174100d` | BSD-style permissive (see file headers) | Vendored verbatim except `ffconf.h`, configured for 512-byte sectors, LFN, mkfs, labels and no RTC. |
+| `core/src/floppy/fatfs/README.md` | Vendoring notes | - | - | Records upstream URL, revision and local changes. |
+
+`third_party/` reference clones themselves are not committed; only the
+adaptations above and this attribution record are part of the source tree.

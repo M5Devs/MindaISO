@@ -120,10 +120,50 @@ typedef struct minda_format_handler {
     /* Fill image metadata without a full conversion. May be NULL. */
     minda_status_t (*probe)(const minda_handler_ctx_t *ctx,
                             minda_image_info_t *info, minda_error_t *err);
+    /* Optional native list/extract/edit. NULL = convert to ISO first. */
+    minda_status_t (*list)(const minda_handler_ctx_t *ctx,
+                           const minda_list_options_t *options,
+                           minda_entry_fn callback, void *user,
+                           minda_error_t *err);
+    minda_status_t (*extract)(const minda_handler_ctx_t *ctx,
+                              const char *dest_dir,
+                              const minda_extract_options_t *options,
+                              minda_error_t *err);
+    minda_status_t (*add)(const char *image_path, const char *host_path,
+                          const char *dest_path,
+                          const minda_edit_options_t *options,
+                          minda_error_t *err);
+    minda_status_t (*remove)(const char *image_path, const char *dest_path,
+                             const minda_edit_options_t *options,
+                             minda_error_t *err);
 } minda_format_handler_t;
 
 /* Returns the handler for a format, or NULL if none is registered. */
 const minda_format_handler_t *minda_handler_for(minda_format_t format);
+
+/* ------------------------------------------------------------------ */
+/* Floppy / FAT backend (core, LGPL)                                  */
+/* ------------------------------------------------------------------ */
+int minda_floppy_detect(FILE *fp, uint64_t size);
+int minda_floppy_detect_memory(const void *data, size_t len);
+minda_status_t minda_floppy_probe(const minda_handler_ctx_t *ctx,
+                                  minda_image_info_t *info, minda_error_t *err);
+minda_status_t minda_floppy_list(const minda_handler_ctx_t *ctx,
+                                 const minda_list_options_t *options,
+                                 minda_entry_fn callback, void *user,
+                                 minda_error_t *err);
+minda_status_t minda_floppy_extract(const minda_handler_ctx_t *ctx,
+                                    const char *dest_dir,
+                                    const minda_extract_options_t *options,
+                                    minda_error_t *err);
+minda_status_t minda_floppy_add(const char *image_path, const char *host_path,
+                                const char *dest_path,
+                                const minda_edit_options_t *options,
+                                minda_error_t *err);
+minda_status_t minda_floppy_remove(const char *image_path,
+                                   const char *dest_path,
+                                   const minda_edit_options_t *options,
+                                   minda_error_t *err);
 
 /* ------------------------------------------------------------------ */
 /* ISO 9660 PVD probe (core, LGPL)                                    */

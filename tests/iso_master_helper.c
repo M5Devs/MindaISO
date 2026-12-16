@@ -18,9 +18,14 @@
 
 int minda_test_master_iso(const char *iso_path, const char *const *host_paths,
                           int count);
+int minda_test_master_bootable_iso(const char *iso_path,
+                                   const char *const *host_paths, int count,
+                                   const char *boot_path, int load_seg,
+                                   int load_size);
 
-int minda_test_master_iso(const char *iso_path, const char *const *host_paths,
-                          int count)
+static int master_common(const char *iso_path, const char *const *host_paths,
+                         int count, const char *boot_path, int load_seg,
+                         int load_size)
 {
     if (iso_init() < 0) {
         return -8;
@@ -50,6 +55,21 @@ int minda_test_master_iso(const char *iso_path, const char *const *host_paths,
             return -2;
         }
     }
+
+    if (boot_path != NULL) {
+        ElToritoBootImage *boot = NULL;
+        if (iso_image_set_boot_image(image, boot_path, ELTORITO_NO_EMUL,
+                                     "/boot.catalog", &boot) < 0 ||
+            boot == NULL) {
+            iso_image_unref(image);
+            return -9;
+        }
+        el_torito_set_boot_platform_id(boot, 0);
+        el_torito_set_load_seg(boot, (short)load_seg);
+        el_torito_set_load_size(boot, (short)load_size);
+        (void)iso_image_set_boot_catalog_hidden(image, 1);
+    }
+
     IsoWriteOpts *opts = NULL;
     if (iso_write_opts_new(&opts, 0) < 0 || opts == NULL) {
         iso_image_unref(image);
@@ -105,4 +125,19 @@ int minda_test_master_iso(const char *iso_path, const char *const *host_paths,
     iso_write_opts_free(opts);
     iso_image_unref(image);
     return rc;
+}
+
+int minda_test_master_iso(const char *iso_path, const char *const *host_paths,
+                          int count)
+{
+    return master_common(iso_path, host_paths, count, NULL, 0, 0);
+}
+
+int minda_test_master_bootable_iso(const char *iso_path,
+                                   const char *const *host_paths, int count,
+                                   const char *boot_path, int load_seg,
+                                   int load_size)
+{
+    return master_common(iso_path, host_paths, count, boot_path, load_seg,
+                         load_size);
 }

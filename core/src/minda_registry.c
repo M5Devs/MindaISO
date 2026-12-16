@@ -13,6 +13,7 @@
 #include <string.h>
 
 extern const minda_format_handler_t minda_handler_iso;
+extern const minda_format_handler_t minda_handler_floppy;
 
 #ifdef MINDA_ENABLE_GPL
 extern const minda_format_handler_t minda_handler_bincue;
@@ -25,6 +26,7 @@ extern const minda_format_handler_t minda_handler_uif;
 
 static const minda_format_handler_t *const g_handlers[] = {
     &minda_handler_iso,
+    &minda_handler_floppy,
 #ifdef MINDA_ENABLE_GPL
     &minda_handler_bincue,
     &minda_handler_nrg,
@@ -114,5 +116,6 @@ const minda_format_handler_t minda_handler_iso = {
     MINDA_FORMAT_ISO,
     "iso",
     iso_copy_to_iso,
-    NULL /* probe uses minda_iso_probe directly from the API layer */
+    NULL, /* probe uses minda_iso_probe directly from the API layer */
+    NULL, NULL, NULL, NULL
 };

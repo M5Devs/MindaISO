@@ -12,6 +12,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "minda_internal.h"
+#include "eltorito.h"
 
 #include <stdint.h>
 #include <sys/types.h>
@@ -325,6 +326,7 @@ static int copy_tree(const char *src, const char *dst)
 
 /* Master the contents of tree_dir as a fresh ISO at iso_path. */
 static minda_status_t master_tree(const char *tree_dir, const char *iso_path,
+                                  const minda_eltorito_info_t *boot,
                                   minda_error_t *err)
 {
     if (iso_init() < 0) {
@@ -341,6 +343,11 @@ static minda_status_t master_tree(const char *tree_dir, const char *iso_path,
         iso_image_unref(image);
         return minda_set_error(err, MINDA_E_IO, "isofs",
                                "cannot add '%s' to the image", tree_dir);
+    }
+    minda_status_t bst = minda_eltorito_attach(image, boot, err);
+    if (bst != MINDA_OK) {
+        iso_image_unref(image);
+        return bst;
     }
 
     IsoWriteOpts *opts = NULL;
@@ -477,8 +484,22 @@ minda_status_t minda_isofs_add(const char *iso_path, const char *host_path,
         return st;
     }
 
+    minda_eltorito_info_t boot;
+    st = minda_eltorito_read(iso_path, &boot, err);
+    if (st != MINDA_OK) {
+        remove_tree(tmpdir);
+        return st;
+    }
+    st = minda_eltorito_prepare_tree(tmpdir, &boot, err);
+    if (st != MINDA_OK) {
+        minda_eltorito_cleanup(&boot);
+        remove_tree(tmpdir);
+        return st;
+    }
+
     char dest[MINDA_PATH_MAX];
     if (!path_join(dest, sizeof dest, tmpdir, rel)) {
+        minda_eltorito_cleanup(&boot);
         remove_tree(tmpdir);
         return minda_set_error(err, MINDA_E_LIMIT, "isofs-add",
                                "path too long");
@@ -495,6 +516,7 @@ minda_status_t minda_isofs_add(const char *iso_path, const char *host_path,
     }
     if (!path_exists(parent)) {
         if (!create_parents || !ensure_parents(dest)) {
+            minda_eltorito_cleanup(&boot);
             remove_tree(tmpdir);
             return minda_set_error(err, MINDA_E_NOT_FOUND, "isofs-add",
                                    "parent directory of '%s' does not exist",
@@ -504,6 +526,7 @@ minda_status_t minda_isofs_add(const char *iso_path, const char *host_path,
 
     if (path_exists(dest)) {
         if (!overwrite) {
+            minda_eltorito_cleanup(&boot);
             remove_tree(tmpdir);
             return minda_set_error(err, MINDA_E_ALREADY_EXISTS, "isofs-add",
                                    "'%s' already exists", img);
@@ -512,12 +535,14 @@ minda_status_t minda_isofs_add(const char *iso_path, const char *host_path,
     }
 
     if (!copy_tree(host_path, dest)) {
+        minda_eltorito_cleanup(&boot);
         remove_tree(tmpdir);
         return minda_set_error(err, MINDA_E_IO, "isofs-add",
                                "cannot copy '%s' into the image", host_path);
     }
 
-    st = master_tree(tmpdir, iso_path, err);
+    st = master_tree(tmpdir, iso_path, &boot, err);
+    minda_eltorito_cleanup(&boot);
     remove_tree(tmpdir);
     return st;
 }
@@ -553,20 +578,36 @@ minda_status_t minda_isofs_remove(const char *iso_path, const char *image_path,
         return st;
     }
 
+    minda_eltorito_info_t boot;
+    st = minda_eltorito_read(iso_path, &boot, err);
+    if (st != MINDA_OK) {
+        remove_tree(tmpdir);
+        return st;
+    }
+    st = minda_eltorito_prepare_tree(tmpdir, &boot, err);
+    if (st != MINDA_OK) {
+        minda_eltorito_cleanup(&boot);
+        remove_tree(tmpdir);
+        return st;
+    }
+
     char dest[MINDA_PATH_MAX];
     if (!path_join(dest, sizeof dest, tmpdir, rel)) {
+        minda_eltorito_cleanup(&boot);
         remove_tree(tmpdir);
         return minda_set_error(err, MINDA_E_LIMIT, "isofs-remove",
                                "path too long");
     }
     if (!path_exists(dest)) {
+        minda_eltorito_cleanup(&boot);
         remove_tree(tmpdir);
         return minda_set_error(err, MINDA_E_NOT_FOUND, "isofs-remove",
                                "'%s' does not exist in the image", image_path);
     }
 
     remove_tree(dest);
-    st = master_tree(tmpdir, iso_path, err);
+    st = master_tree(tmpdir, iso_path, &boot, err);
+    minda_eltorito_cleanup(&boot);
     remove_tree(tmpdir);
     return st;
 }

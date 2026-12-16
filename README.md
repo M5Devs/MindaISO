@@ -28,8 +28,11 @@ mindaiso/
 │       ├── mindaiso_status.c # version/status/format helpers
 │       ├── mindaiso_detect.c # magic-byte auto-detection
 │       ├── mindaiso_stub.c   # placeholders for later steps (clearly marked)
-│       ├── converters/       # daa/uif/nrg/mdf/cdi/bin+cue  (step 4)
-│       └── iso/              # libarchive + libisofs wrappers (step 5)
+│       ├── gpl/              # GPL converters + libisofs ISO editor
+│       │   ├── converters/   # daa/uif/nrg/mdf/cdi/bin+cue
+│       │   └── iso/          # libisofs edit + El Torito preservation
+│       ├── floppy/           # FAT12/FAT16 backend (vendored FatFs)
+│       └── iso/              # libarchive list/extract
 ├── cli/
 │   ├── CMakeLists.txt
 │   └── main.cpp              # info/list/extract/convert, --json
@@ -38,6 +41,8 @@ mindaiso/
 │   ├── CMakeLists.txt
 │   ├── test_detect.cpp
 │   ├── test_status.cpp
+│   ├── test_floppy.cpp
+│   ├── test_iso_fs.cpp
 │   └── test_c_api.c
 └── third_party/              # reference clones (not committed)
     ├── README.md
@@ -81,10 +86,17 @@ mindaiso-cli --json info disc.daa
 mindaiso-cli list disc.iso
 mindaiso-cli extract disc.iso ./out
 mindaiso-cli convert disc.nrg out.iso
+mindaiso-cli create-floppy floppy.img --size 1440k --label DATA
+mindaiso-cli list floppy.img
+mindaiso-cli extract floppy.img ./out
+mindaiso-cli add floppy.img ./notes.txt /docs/notes.txt
+mindaiso-cli boot-sector floppy.img --output boot.bin
+mindaiso-cli --write boot.bin boot-sector floppy.img
 ```
 
 ## Status
 
-Phase 1, step 3 complete: project skeleton, reference clones, and the public
-API header. Converters, libarchive/libisofs integration and full CLI commands
-are the next steps (see `core/src/mindaiso_stub.c` for the remaining seams).
+Phase 2 in progress. ISO 9660 editing now preserves El Torito boot records
+across `add`/`remove`, and FAT12/FAT16 floppy images are supported end to end:
+create/format, `info`, `list`, `extract`, `add`, `remove`, and raw 512-byte
+boot-sector read/inject. See `third_party/ATTRIBUTION.md` for provenance.

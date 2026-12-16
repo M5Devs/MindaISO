@@ -161,6 +161,7 @@ static minda_format_t detect_stream(FILE *fp, const char *path)
     if (looks_like_nrg(fp, size)) { return MINDA_FORMAT_NRG; }
     if (looks_like_cdi(fp, size)) { return MINDA_FORMAT_CDI; }
     if (looks_like_iso(fp))     { return MINDA_FORMAT_ISO; }
+    if (minda_floppy_detect(fp, size)) { return MINDA_FORMAT_FLOPPY; }
 
     if (path != NULL) {
         if (sibling_has_prefix(path, ".mds", "MEDIA DESCRIPTOR")) {
@@ -270,6 +271,10 @@ minda_status_t minda_detect_format_from_memory(const void *data, size_t len,
             *out_format = MINDA_FORMAT_ISO;
             return MINDA_OK;
         }
+    }
+    if (minda_floppy_detect_memory(data, len)) {
+        *out_format = MINDA_FORMAT_FLOPPY;
+        return MINDA_OK;
     }
     return MINDA_OK;
 }

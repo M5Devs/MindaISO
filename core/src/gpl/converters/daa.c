@@ -563,5 +563,6 @@ const minda_format_handler_t minda_handler_daa = {
     MINDA_FORMAT_DAA,
     "daa",
     daa_to_iso,
-    daa_probe
+    daa_probe,
+    NULL, NULL, NULL, NULL
 };

@@ -10,8 +10,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "mindaiso.h"
 
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <string>
 #include <string_view>
@@ -27,6 +29,13 @@ struct GlobalOptions {
     bool json = false;
     bool overwrite = false;
     int track = 0; /* 0 = auto */
+    std::string floppy_size = "1440k";
+    int fat_bits = 0;
+    std::string label;
+    std::string oem;
+    std::string boot_write;
+    std::string boot_output;
+    bool preserve_bpb = true;
 };
 
 std::string json_escape(std::string_view in)
@@ -97,14 +106,23 @@ void print_usage()
         "  list <image>              List filesystem contents\n"
         "  extract <image> <dir>     Extract any supported image into <dir>\n"
         "  convert <src> <dst.iso>   Convert any image to ISO 9660\n"
-        "  add <iso> <host> <path>   Add/replace a file inside an ISO\n"
-        "  remove <iso> <path>       Remove a file from an ISO\n"
+        "  add <iso> <host> <path>   Add/replace a file inside an ISO/floppy\n"
+        "  remove <iso> <path>       Remove a file from an ISO/floppy\n"
+        "  create-floppy <path>      Create a blank FAT12/FAT16 floppy image\n"
+        "  boot-sector <image>       Read or inject the 512-byte boot sector\n"
         "  version                   Print the library version\n"
         "  help                      Show this help\n\n"
         "Global options:\n"
         "  --json                    Machine-readable output\n"
         "  --overwrite               Replace existing output/entries\n"
-        "  --track N                 Select track N (default: first data track)\n",
+        "  --track N                 Select track N (default: first data track)\n"
+        "  --size 360k|720k|1200k|1440k|2880k  Floppy size for create-floppy\n"
+        "  --fat 12|16               Force FAT type (default: auto)\n"
+        "  --label NAME              Floppy volume label\n"
+        "  --oem NAME                Floppy OEM name\n"
+        "  --write <file>            Inject a 512-byte boot sector\n"
+        "  --output <file>           Save the boot sector instead of printing\n"
+        "  --no-preserve-bpb         Do not preserve BPB bytes 3..61\n",
         minda_version_string());
 }
 
@@ -311,6 +329,185 @@ int cmd_convert(const GlobalOptions &g, const std::string &src,
     return kExitOk;
 }
 
+bool parse_floppy_size(const std::string &text, minda_floppy_size_t *out)
+{
+    std::string v;
+    v.reserve(text.size());
+    for (char c : text) {
+        v.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    }
+    if (v == "360k" || v == "360") { *out = MINDA_FLOPPY_360K; return true; }
+    if (v == "720k" || v == "720") { *out = MINDA_FLOPPY_720K; return true; }
+    if (v == "1200k" || v == "1.2m" || v == "1200") {
+        *out = MINDA_FLOPPY_1200K; return true;
+    }
+    if (v == "1440k" || v == "1.44m" || v == "1440") {
+        *out = MINDA_FLOPPY_1440K; return true;
+    }
+    if (v == "2880k" || v == "2.88m" || v == "2880") {
+        *out = MINDA_FLOPPY_2880K; return true;
+    }
+    return false;
+}
+
+std::string hex_string(const unsigned char *p, std::size_t n)
+{
+    static const char digits[] = "0123456789abcdef";
+    std::string s;
+    s.reserve(n * 2);
+    for (std::size_t i = 0; i < n; ++i) {
+        s.push_back(digits[p[i] >> 4]);
+        s.push_back(digits[p[i] & 0x0F]);
+    }
+    return s;
+}
+
+bool read_exact(const std::string &path, unsigned char *buf, std::size_t n)
+{
+    std::FILE *fp = std::fopen(path.c_str(), "rb");
+    if (fp == nullptr) {
+        return false;
+    }
+    std::size_t got = std::fread(buf, 1, n, fp);
+    int extra = std::fgetc(fp);
+    std::fclose(fp);
+    return got == n && extra == EOF;
+}
+
+bool write_exact(const std::string &path, const unsigned char *buf,
+                 std::size_t n)
+{
+    std::FILE *fp = std::fopen(path.c_str(), "wb");
+    if (fp == nullptr) {
+        return false;
+    }
+    bool ok = std::fwrite(buf, 1, n, fp) == n;
+    if (std::fclose(fp) != 0) {
+        ok = false;
+    }
+    return ok;
+}
+
+int cmd_create_floppy(const GlobalOptions &g, const std::string &path)
+{
+    minda_create_floppy_options_t opts = minda_create_floppy_options_default();
+    if (!parse_floppy_size(g.floppy_size, &opts.size)) {
+        std::fprintf(stderr, "mindaiso: unknown floppy size '%s'\n",
+                     g.floppy_size.c_str());
+        return kExitUsage;
+    }
+    opts.fat_bits = g.fat_bits;
+    if (!g.label.empty()) {
+        opts.volume_label = g.label.c_str();
+    }
+    if (!g.oem.empty()) {
+        opts.oem_name = g.oem.c_str();
+    }
+    opts.overwrite = g.overwrite ? 1 : 0;
+    minda_error_t err;
+    minda_error_clear(&err);
+    minda_status_t st = minda_create_floppy(path.c_str(), &opts, &err);
+    if (st != MINDA_OK) {
+        report_error(err, g.json);
+        return kExitError;
+    }
+    if (g.json) {
+        std::printf("{\"ok\":true,\"path\":\"%s\",\"size\":\"%s\","
+                    "\"fat\":%d}\n",
+                    json_escape(path).c_str(), g.floppy_size.c_str(),
+                    opts.fat_bits);
+    } else {
+        if (opts.fat_bits == 0) {
+            std::printf("created floppy image %s (%s, FAT auto)\n",
+                        path.c_str(), g.floppy_size.c_str());
+        } else {
+            std::printf("created floppy image %s (%s, FAT%d)\n",
+                        path.c_str(), g.floppy_size.c_str(), opts.fat_bits);
+        }
+    }
+    return kExitOk;
+}
+
+int cmd_boot_sector(const GlobalOptions &g, const std::string &path)
+{
+    minda_error_t err;
+    minda_error_clear(&err);
+    if (!g.boot_write.empty()) {
+        unsigned char sector[MINDA_BOOT_SECTOR_SIZE];
+        if (!read_exact(g.boot_write, sector, sizeof sector)) {
+            err.code = MINDA_E_IO;
+            std::snprintf(err.context, sizeof err.context, "boot-sector");
+            std::snprintf(err.message, sizeof err.message,
+                          "cannot read exactly %u bytes from '%s'",
+                          static_cast<unsigned>(sizeof sector),
+                          g.boot_write.c_str());
+            report_error(err, g.json);
+            return kExitError;
+        }
+        minda_boot_sector_options_t opts = minda_boot_sector_options_default();
+        opts.preserve_bpb = g.preserve_bpb ? 1 : 0;
+        minda_status_t st = minda_write_boot_sector(path.c_str(), sector, &opts,
+                                                    &err);
+        if (st != MINDA_OK) {
+            report_error(err, g.json);
+            return kExitError;
+        }
+        if (g.json) {
+            std::printf("{\"ok\":true,\"image\":\"%s\",\"wrote\":\"%s\"}\n",
+                        json_escape(path).c_str(),
+                        json_escape(g.boot_write).c_str());
+        } else {
+            std::printf("wrote boot sector %s -> %s\n", g.boot_write.c_str(),
+                        path.c_str());
+        }
+        return kExitOk;
+    }
+
+    unsigned char sector[MINDA_BOOT_SECTOR_SIZE];
+    minda_status_t st = minda_read_boot_sector(path.c_str(), sector, &err);
+    if (st != MINDA_OK) {
+        report_error(err, g.json);
+        return kExitError;
+    }
+    if (!g.boot_output.empty()) {
+        if (!write_exact(g.boot_output, sector, sizeof sector)) {
+            err.code = MINDA_E_IO;
+            std::snprintf(err.context, sizeof err.context, "boot-sector");
+            std::snprintf(err.message, sizeof err.message,
+                          "cannot write '%s'", g.boot_output.c_str());
+            report_error(err, g.json);
+            return kExitError;
+        }
+        if (g.json) {
+            std::printf("{\"ok\":true,\"image\":\"%s\",\"output\":\"%s\","
+                        "\"bytes\":%u}\n",
+                        json_escape(path).c_str(),
+                        json_escape(g.boot_output).c_str(),
+                        static_cast<unsigned>(sizeof sector));
+        } else {
+            std::printf("saved boot sector %s -> %s\n", path.c_str(),
+                        g.boot_output.c_str());
+        }
+        return kExitOk;
+    }
+    if (g.json) {
+        std::printf("{\"ok\":true,\"image\":\"%s\",\"bytes\":%u,"
+                    "\"hex\":\"%s\"}\n",
+                    json_escape(path).c_str(),
+                    static_cast<unsigned>(sizeof sector),
+                    hex_string(sector, sizeof sector).c_str());
+    } else {
+        for (std::size_t i = 0; i < sizeof sector; i += 16) {
+            std::printf("%04zx  ", i);
+            for (std::size_t j = 0; j < 16; ++j) {
+                std::printf("%02x ", sector[i + j]);
+            }
+            std::printf("\n");
+        }
+    }
+    return kExitOk;
+}
+
 int cmd_add(const GlobalOptions &g, const std::string &iso,
             const std::string &host, const std::string &image_path)
 {
@@ -377,6 +574,49 @@ int main(int argc, char **argv)
                 return kExitUsage;
             }
             global.track = std::atoi(argv[++i]);
+        } else if (arg == "--size") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "mindaiso: --size needs a value\n");
+                return kExitUsage;
+            }
+            global.floppy_size = argv[++i];
+        } else if (arg == "--fat") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "mindaiso: --fat needs a value\n");
+                return kExitUsage;
+            }
+            global.fat_bits = std::atoi(argv[++i]);
+            if (global.fat_bits != 0 && global.fat_bits != 12 &&
+                global.fat_bits != 16) {
+                std::fprintf(stderr, "mindaiso: --fat must be 12 or 16\n");
+                return kExitUsage;
+            }
+        } else if (arg == "--label") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "mindaiso: --label needs a value\n");
+                return kExitUsage;
+            }
+            global.label = argv[++i];
+        } else if (arg == "--oem") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "mindaiso: --oem needs a value\n");
+                return kExitUsage;
+            }
+            global.oem = argv[++i];
+        } else if (arg == "--write") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "mindaiso: --write needs a value\n");
+                return kExitUsage;
+            }
+            global.boot_write = argv[++i];
+        } else if (arg == "--output") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "mindaiso: --output needs a value\n");
+                return kExitUsage;
+            }
+            global.boot_output = argv[++i];
+        } else if (arg == "--no-preserve-bpb") {
+            global.preserve_bpb = false;
         } else {
             args.emplace_back(arg);
         }
@@ -442,6 +682,20 @@ int main(int argc, char **argv)
             return kExitUsage;
         }
         return cmd_remove(global, args[1], args[2]);
+    }
+    if (cmd == "create-floppy") {
+        if (!need(2)) {
+            print_usage();
+            return kExitUsage;
+        }
+        return cmd_create_floppy(global, args[1]);
+    }
+    if (cmd == "boot-sector") {
+        if (!need(2)) {
+            print_usage();
+            return kExitUsage;
+        }
+        return cmd_boot_sector(global, args[1]);
     }
 
     std::fprintf(stderr, "mindaiso: unknown command '%s'\n", cmd.c_str());
