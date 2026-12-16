@@ -273,8 +273,9 @@ available; CLI-only builds are unaffected.
 - **Windows (MSVC)** — a separate job builds the LGPL core and CLI with
   vcpkg-provided libarchive, runs CTest and the CLI smoke test, and verifies
   `__declspec(dllexport)` exports from an MSVC-built `mindaiso.dll`.
-- **macOS** — Homebrew Qt6 on macOS 14, with the same GPL/LGPL fallback,
-  CTest and CLI/GUI smoke tests.
+- **macOS** — two native jobs: **arm64** on `macos-latest` and **x86_64** on
+  `macos-15-intel`. Both use Homebrew Qt6, the same GPL/LGPL fallback, and
+  `CMAKE_OSX_ARCHITECTURES` so the produced binary matches the runner.
 
 `release.yml` runs on `v*` tags and publishes:
 
@@ -282,10 +283,17 @@ available; CLI-only builds are unaffected.
   `libmindaiso.a` and `mindaiso.h`.
 - `MindaISO-<version>-windows-x86_64.zip` — GUI, CLI, Qt runtime/plugins,
   MinGW runtime and the linked image libraries, ready to unzip and run.
+- `MindaISO-<version>-macos-arm64.tar.gz` — native Apple Silicon CLI, GUI
+  application bundle, static library and header; Qt6 frameworks are deployed
+  into the bundle with `macdeployqt`.
+- `MindaISO-<version>-macos-x86_64.tar.gz` — the same package for Intel Macs.
 
 The Linux release binary links the system Qt; install the matching Qt 6
 runtime (or use the distribution packages) when running the Linux archive.
 The Windows zip is self-contained for the Qt and MinGW runtime libraries.
+The macOS archives bundle Qt6 frameworks; Homebrew-provided image libraries
+are linked dynamically, so install them with Homebrew if the target machine
+does not already have them.
 
 ## Architecture and licensing
 

@@ -258,8 +258,16 @@ jobs:
           Write-Host "mindaiso.dll exports the public C API"
 
   macos:
-    name: macOS / Qt6
-    runs-on: macos-14
+    name: macOS / ${{ matrix.arch }} / Qt6
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
     steps:
       - uses: actions/checkout@v4
 
@@ -292,6 +300,7 @@ jobs:
           export PKG_CONFIG_PATH="$PKG_PATHS"
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
             -DCMAKE_PREFIX_PATH="$PREFIXES" \
             -DMINDAISO_BUILD_GUI=ON \
             -DMINDAISO_BUILD_TESTS=ON \
