@@ -166,9 +166,9 @@ set_target_properties(mindaiso_lib PROPERTIES
     EXPORT_NAME mindaiso
 )
 
-target_link_libraries(mindaiso_lib PRIVATE LibArchive::LibArchive Threads::Threads)
+target_link_libraries(mindaiso_lib PRIVATE LibArchive::LibArchive Threads::Threads ZLIB::ZLIB)
 if(MINDA_ENABLE_GPL)
-    target_link_libraries(mindaiso_lib PRIVATE ZLIB::ZLIB ${MINDA_ISOFS_LIBRARY})
+    target_link_libraries(mindaiso_lib PRIVATE ${MINDA_ISOFS_LIBRARY})
     if(LibLZMA_FOUND)
         target_link_libraries(mindaiso_lib PRIVATE LibLZMA::LibLZMA)
     else()
