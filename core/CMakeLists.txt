@@ -75,6 +75,13 @@ target_include_directories(mindaiso_core_objs
             ${CMAKE_CURRENT_SOURCE_DIR}/src/floppy/fatfs
 )
 target_compile_definitions(mindaiso_core_objs PRIVATE MINDAISO_BUILDING_LIBRARY)
+if(TARGET LibArchive::LibArchive)
+    target_link_libraries(mindaiso_core_objs PRIVATE LibArchive::LibArchive)
+endif()
+if(LibArchive_INCLUDE_DIRS)
+    target_include_directories(mindaiso_core_objs PRIVATE
+        ${LibArchive_INCLUDE_DIRS})
+endif()
 if(MINDAISO_BUILD_SHARED)
     target_compile_definitions(mindaiso_core_objs PRIVATE MINDAISO_SHARED)
     set_target_properties(mindaiso_core_objs PROPERTIES C_VISIBILITY_PRESET hidden)
