@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(MindaISO
-    VERSION 0.1.0
+    VERSION 0.1.1
     DESCRIPTION "Cross-platform disc image Swiss Army knife (ISO/BIN-CUE/DAA/UIF/NRG/MDF/CDI)"
     HOMEPAGE_URL "https://github.com/mindaiso/mindaiso"
     LANGUAGES C CXX)

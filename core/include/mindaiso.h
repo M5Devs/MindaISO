@@ -34,8 +34,8 @@ extern "C" {
 /* ------------------------------------------------------------------ */
 #define MINDAISO_VERSION_MAJOR 0
 #define MINDAISO_VERSION_MINOR 1
-#define MINDAISO_VERSION_PATCH 0
-#define MINDAISO_VERSION_STRING "0.1.0"
+#define MINDAISO_VERSION_PATCH 1
+#define MINDAISO_VERSION_STRING "0.1.1"
 
 /* ABI version for the shared library. Bumped on breaking ABI changes. */
 #define MINDAISO_ABI_VERSION 1u
