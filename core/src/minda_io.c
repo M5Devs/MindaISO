@@ -18,6 +18,7 @@
 #  include <io.h>
 #  define MINDA_FSEEK _fseeki64
 #else
+#  include <sys/stat.h>
 #  include <unistd.h>
 #  define MINDA_FSEEK fseeko
 #endif
@@ -330,7 +331,15 @@ minda_status_t minda_temp_dir(const char *prefix, char *buf, size_t buflen)
     if (n < 0 || (size_t)n >= buflen) {
         return MINDA_E_LIMIT;
     }
-    if (mkdtemp(buf) == NULL) {
+    int fd = mkstemp(buf);
+    if (fd < 0) {
+        return MINDA_E_IO;
+    }
+    (void)close(fd);
+    if (unlink(buf) != 0) {
+        return MINDA_E_IO;
+    }
+    if (mkdir(buf, 0700) != 0) {
         return MINDA_E_IO;
     }
     return MINDA_OK;
