@@ -10,6 +10,7 @@
 #include "UiUtils.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QBrush>
 #include <QCloseEvent>
 #include <QDir>
@@ -831,8 +832,11 @@ void MainWindow::refreshImage()
 
 void MainWindow::showAbout()
 {
-    QMessageBox::about(
-        this, tr("About MindaISO"),
+    QMessageBox about(this);
+    about.setWindowTitle(tr("About MindaISO"));
+    about.setIconPixmap(QApplication::windowIcon().pixmap(96, 96));
+    about.setTextFormat(Qt::RichText);
+    about.setText(
         tr("<h3>MindaISO %1</h3>"
            "<p>Cross-platform disc image Swiss Army knife.</p>"
            "<p><b>Application:</b> GPLv3<br/>"
@@ -842,6 +846,8 @@ void MainWindow::showAbout()
            "El Torito.</p>")
             .arg(QString::fromLatin1(minda_version_string()),
                  QString::fromLatin1(qVersion())));
+    about.setStandardButtons(QMessageBox::Ok);
+    about.exec();
 }
 
 void MainWindow::onFilesDropped(const QStringList &paths)

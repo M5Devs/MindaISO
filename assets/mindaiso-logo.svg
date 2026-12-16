@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title desc">
+  <title id="title">MindaISO</title>
+  <desc id="desc">A turquoise optical disc with a sharp geometric M cut into the disc and a crisp centre ring.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0F172A"/><stop offset="0.55" stop-color="#0B1220"/><stop offset="1" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="disc" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0" stop-color="#5EEAD4"/><stop offset="0.28" stop-color="#14B8A6"/><stop offset="0.68" stop-color="#06B6D4"/><stop offset="1" stop-color="#0F766E"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.6" stop-color="#14B8A6" stop-opacity="0.22"/><stop offset="1" stop-color="#14B8A6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="#1E293B" stroke-width="2"/>
+  <circle cx="256" cy="256" r="206" fill="url(#halo)"/>
+  <circle cx="256" cy="256" r="176" fill="url(#disc)"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#99F6E4" stroke-opacity="0.34" stroke-width="3"/>
+  <path d="M160 342V170l96 120 96-120v172" fill="none" stroke="#06111D" stroke-width="54" stroke-linejoin="miter" stroke-linecap="square"/>
+  <circle cx="256" cy="256" r="38" fill="#06111D"/>
+  <circle cx="256" cy="256" r="34" fill="#67E8F9"/>
+  <circle cx="256" cy="256" r="17" fill="#020A12"/>
+</svg>

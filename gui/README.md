@@ -9,7 +9,7 @@ light on low-end machines.
 
 ```
 gui/
-├── main.cpp              QApplication, Fusion style, JobResult metatype
+├── main.cpp              QApplication, Fusion style, window icon, JobResult metatype
 ├── MainWindow.{h,cpp}    dual-pane layout, menus, actions, jobs, local browser
 ├── InfoPanel.{h,cpp}     compact image bar (format/label/size/boot/media)
 ├── ImageTreeView.{h,cpp} image explorer; accepts host-file drops; drags paths out
@@ -19,8 +19,16 @@ gui/
 ├── FloppyDialog.{h,cpp}  360K-2.88M, FAT auto/12/16, label, OEM, overwrite
 ├── BootSectorDialog.{h,cpp} hex view, export .bin, inject .bin, preserve BPB
 ├── UiUtils.h             human-readable size/date formatting
+├── resources.qrc         Qt resource bundle for the turquoise app icon
+├── mindaiso.rc.in        Windows executable icon template (configured to .rc)
 └── CMakeLists.txt        MindaISO-GUI target (AUTOMOC, Qt5/Qt6 Widgets)
 ```
+
+The window/taskbar/About icon is the turquoise MindaISO mark in
+`assets/mindaiso-logo.svg`. Raster sizes are embedded from
+`assets/mindaiso-logo-*.png` through `resources.qrc`; Windows embeds
+`assets/mindaiso.ico` in `MindaISO-GUI.exe`, and macOS copies
+`assets/mindaiso.icns` into the bundle's `Resources` directory.
 
 ## Dual-pane layout
 

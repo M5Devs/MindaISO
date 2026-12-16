@@ -37,7 +37,12 @@ set(MINDAISO_GUI_SOURCES
     BootSectorDialog.h
     MimeTypes.h
     UiUtils.h
+    resources.qrc
 )
+
+if(WIN32)
+    enable_language(RC)
+endif()
 
 if(QT_VERSION_MAJOR EQUAL 6)
     qt_add_executable(MindaISO-GUI ${MINDAISO_GUI_SOURCES})
@@ -54,6 +59,30 @@ target_compile_features(MindaISO-GUI PRIVATE cxx_std_20)
 
 if(WIN32 AND QT_VERSION_MAJOR EQUAL 5 AND TARGET Qt5::WinMain)
     target_link_libraries(MindaISO-GUI PRIVATE Qt5::WinMain)
+endif()
+
+if(WIN32)
+    set(MINDAISO_GUI_ICO
+        "${CMAKE_CURRENT_SOURCE_DIR}/../assets/mindaiso.ico")
+    get_filename_component(MINDAISO_GUI_ICO
+        "${MINDAISO_GUI_ICO}" ABSOLUTE)
+    file(TO_CMAKE_PATH "${MINDAISO_GUI_ICO}" MINDAISO_GUI_ICO)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/mindaiso.rc.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/mindaiso.rc" @ONLY)
+    target_sources(MindaISO-GUI PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}/mindaiso.rc")
+endif()
+
+if(APPLE)
+    set(MINDAISO_GUI_ICON
+        "${CMAKE_CURRENT_SOURCE_DIR}/../assets/mindaiso.icns")
+    get_filename_component(MINDAISO_GUI_ICON
+        "${MINDAISO_GUI_ICON}" ABSOLUTE)
+    set_source_files_properties("${MINDAISO_GUI_ICON}" PROPERTIES
+        MACOSX_PACKAGE_LOCATION "Resources")
+    target_sources(MindaISO-GUI PRIVATE "${MINDAISO_GUI_ICON}")
+    set_target_properties(MindaISO-GUI PROPERTIES
+        MACOSX_BUNDLE_ICON_FILE "mindaiso.icns")
 endif()
 
 mindaiso_apply_common_flags(MindaISO-GUI)

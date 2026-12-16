@@ -6,9 +6,26 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QIcon>
 #include <QMetaType>
+#include <QSize>
 #include <QString>
 #include <QTimer>
+
+namespace {
+
+QIcon loadApplicationIcon()
+{
+    QIcon icon;
+    constexpr int sizes[] = {16, 32, 48, 128, 256, 512};
+    for (int size : sizes) {
+        icon.addFile(QStringLiteral(":/icons/mindaiso-%1.png").arg(size),
+                     QSize(size, size));
+    }
+    return icon;
+}
+
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -17,6 +34,7 @@ int main(int argc, char *argv[])
     QApplication::setApplicationVersion(
         QString::fromLatin1(minda_version_string()));
     QApplication::setOrganizationName(QStringLiteral("MindaISO"));
+    QApplication::setWindowIcon(loadApplicationIcon());
     QApplication::setStyle(QStringLiteral("Fusion"));
 
     qRegisterMetaType<JobResult>("JobResult");

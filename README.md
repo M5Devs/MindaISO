@@ -1,7 +1,13 @@
-# MindaISO
+<p align="center">
+  <img src="assets/mindaiso-logo-256.png" width="128" height="128" alt="MindaISO turquoise optical-disc logo">
+</p>
 
-[![CI](https://github.com/M5Devs/MindaISO/actions/workflows/ci.yml/badge.svg)](https://github.com/M5Devs/MindaISO/actions/workflows/ci.yml)
-[![Release](https://github.com/M5Devs/MindaISO/actions/workflows/release.yml/badge.svg)](https://github.com/M5Devs/MindaISO/actions/workflows/release.yml)
+<h1 align="center">MindaISO</h1>
+
+<p align="center">
+  <a href="https://github.com/M5Devs/MindaISO/actions/workflows/ci.yml"><img src="https://github.com/M5Devs/MindaISO/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/M5Devs/MindaISO/actions/workflows/release.yml"><img src="https://github.com/M5Devs/MindaISO/actions/workflows/release.yml/badge.svg" alt="Release"></a>
+</p>
 
 MindaISO is a cross-platform, open-source disc-image Swiss Army knife: the
 everyday ISO/BIN-CUE/DAA/UIF/NRG/MDF/CDI and FAT-floppy workflows of
@@ -80,6 +86,7 @@ mindaiso/
 │   ├── ci.yml                     # Linux / Windows / macOS CI
 │   └── release.yml                # tag-triggered release artifacts
 ├── cmake/                         # warning + sanitizer helper modules
+├── assets/                        # turquoise logo: SVG, PNG sizes, ICO/ICNS
 ├── core/                          # libmindaiso — the engine
 │   ├── include/mindaiso.h         # public C11 API (the contract)
 │   └── src/
@@ -96,7 +103,10 @@ mindaiso/
 │           ├── converters/        # daa/uif/nrg/mdf/cdi/bin+cue
 │           └── iso/               # libisofs editor + El Torito
 ├── cli/                           # mindaiso-cli
+├── docs/                          # real-world validation report + demo media
 ├── gui/                           # MindaISO-GUI (Qt 5/6 Widgets, optional)
+│   ├── resources.qrc              # embedded window/taskbar/About icon
+│   └── mindaiso.rc.in             # Windows executable icon resource template
 ├── tests/                         # Catch2 v3 + C ABI smoke test
 └── third_party/                   # reference clones (not committed)
     ├── README.md

@@ -1,0 +1,11 @@
+<RCC>
+  <qresource prefix="/icons">
+    <file alias="mindaiso-16.png">../assets/mindaiso-logo-16.png</file>
+    <file alias="mindaiso-32.png">../assets/mindaiso-logo-32.png</file>
+    <file alias="mindaiso-48.png">../assets/mindaiso-logo-48.png</file>
+    <file alias="mindaiso-128.png">../assets/mindaiso-logo-128.png</file>
+    <file alias="mindaiso-256.png">../assets/mindaiso-logo-256.png</file>
+    <file alias="mindaiso-512.png">../assets/mindaiso-logo-512.png</file>
+    <file alias="mindaiso.png">../assets/mindaiso-logo.png</file>
+  </qresource>
+</RCC>
