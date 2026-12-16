@@ -282,16 +282,19 @@ jobs:
       - name: Install dependencies
         run: |
           set -euo pipefail
-          brew update
+          export HOMEBREW_NO_AUTO_UPDATE=1
           brew install cmake ninja libarchive xz
-          brew install qt@6 || brew install qt
           brew install libisofs || true
           brew install libburn || true
+          python3 -m pip install --user aqtinstall
+          python3 -m aqt install-qt mac desktop 6.8.3 clang_64 \
+            --outputdir "$RUNNER_TEMP/Qt" --archives qtbase qttools
+          echo "QT_ROOT=$RUNNER_TEMP/Qt/6.8.3/macos" >> "$GITHUB_ENV"
 
       - name: Configure (GPL if libisofs is available, otherwise LGPL)
         run: |
           set -euo pipefail
-          QT_PREFIX="$(brew --prefix qt@6 2>/dev/null || brew --prefix qt)"
+          QT_PREFIX="${QT_ROOT:-$(brew --prefix qt@6 2>/dev/null || brew --prefix qt)}"
           PREFIXES="$QT_PREFIX"
           PKG_PATHS=""
           for pkg in libarchive xz libisofs libburn; do
