@@ -251,7 +251,15 @@ jobs:
             -DMINDAISO_BUILD_SHARED=ON `
             -DMINDA_ENABLE_GPL=OFF
           cmake --build build-shared --config Release --parallel
-          $exports = & dumpbin /exports .\build-shared\core\Release\mindaiso.dll
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+            -find "VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe" |
+            Select-Object -First 1
+          if (-not $dumpbin) {
+            throw "dumpbin.exe was not found in the Visual Studio installation"
+          }
+          $exports = & $dumpbin /exports .\build-shared\core\Release\mindaiso.dll
           if (-not ($exports -match 'minda_version_string')) {
             throw "mindaiso.dll does not export the public C API"
           }
