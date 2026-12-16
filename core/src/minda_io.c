@@ -153,6 +153,94 @@ minda_status_t minda_out_close(minda_out_t *out, int keep, minda_error_t *err)
     return st;
 }
 
+static int minda_copy_file_bytes(const char *src, const char *dst)
+{
+    FILE *in = fopen(src, "rb");
+    if (in == NULL) {
+        return 0;
+    }
+    FILE *out = fopen(dst, "wb");
+    if (out == NULL) {
+        (void)fclose(in);
+        return 0;
+    }
+    unsigned char buf[64 * 1024];
+    int ok = 1;
+    for (;;) {
+        size_t n = fread(buf, 1, sizeof buf, in);
+        if (n != 0 && fwrite(buf, 1, n, out) != n) {
+            ok = 0;
+            break;
+        }
+        if (n < sizeof buf) {
+            if (ferror(in)) {
+                ok = 0;
+            }
+            break;
+        }
+    }
+    if (fflush(out) != 0) {
+        ok = 0;
+    }
+    if (fclose(out) != 0) {
+        ok = 0;
+    }
+    (void)fclose(in);
+    return ok;
+}
+
+minda_status_t minda_replace_file(const char *src, const char *dst,
+                                  minda_error_t *err)
+{
+    if (src == NULL || dst == NULL) {
+        return minda_set_error(err, MINDA_E_INVALID_ARG, "replace-file",
+                               "source and destination must be non-NULL");
+    }
+    if (strcmp(src, dst) == 0) {
+        return MINDA_OK;
+    }
+#if defined(_WIN32)
+    if (MoveFileExA(src, dst, MOVEFILE_REPLACE_EXISTING |
+                                  MOVEFILE_COPY_ALLOWED) != 0) {
+        return MINDA_OK;
+    }
+#else
+    if (rename(src, dst) == 0) {
+        return MINDA_OK;
+    }
+#endif
+    /* Cross-device rename, or a Windows sharing violation: copy beside the
+     * destination and then replace it, so a failed copy never destroys dst. */
+    char tmp[2048];
+    int n = snprintf(tmp, sizeof tmp, "%s.mindaiso-new", dst);
+    if (n < 0 || (size_t)n >= sizeof tmp) {
+        return minda_set_error(err, MINDA_E_LIMIT, "replace-file",
+                               "destination path too long");
+    }
+    (void)remove(tmp);
+    if (!minda_copy_file_bytes(src, tmp)) {
+        (void)remove(tmp);
+        return minda_set_error(err, MINDA_E_IO, "replace-file",
+                               "cannot copy '%s' to '%s'", src, dst);
+    }
+#if defined(_WIN32)
+    if (MoveFileExA(tmp, dst, MOVEFILE_REPLACE_EXISTING |
+                                   MOVEFILE_COPY_ALLOWED) == 0) {
+        (void)remove(tmp);
+        return minda_set_error(err, MINDA_E_IO, "replace-file",
+                               "cannot replace '%s'", dst);
+    }
+#else
+    if (rename(tmp, dst) != 0) {
+        (void)remove(tmp);
+        return minda_set_error(err, MINDA_E_IO, "replace-file",
+                               "cannot replace '%s'", dst);
+    }
+#endif
+    (void)remove(src);
+    return MINDA_OK;
+}
+
 minda_status_t minda_temp_path(const char *prefix, char *buf, size_t buflen)
 {
     if (buf == NULL || buflen < 32) {
@@ -174,6 +262,11 @@ minda_status_t minda_temp_path(const char *prefix, char *buf, size_t buflen)
         return MINDA_E_LIMIT;
     }
     memcpy(buf, name, strlen(name) + 1);
+    for (char *p = buf; *p != '\0'; ++p) {
+        if (*p == '\\') {
+            *p = '/';
+        }
+    }
     (void)tag;
     return MINDA_OK;
 #else
@@ -206,14 +299,27 @@ minda_status_t minda_temp_dir(const char *prefix, char *buf, size_t buflen)
     if (n == 0 || n >= sizeof tmpdir) {
         return MINDA_E_IO;
     }
-    int m = snprintf(buf, buflen, "%s%s-%lu", tmpdir, tag,
-                     (unsigned long)GetTickCount());
-    if (m < 0 || (size_t)m >= buflen) {
-        return MINDA_E_LIMIT;
-    }
-    if (!CreateDirectoryA(buf, NULL)) {
+    char name[MAX_PATH];
+    if (GetTempFileNameA(tmpdir, "mda", 0, name) == 0) {
         return MINDA_E_IO;
     }
+    if (!DeleteFileA(name)) {
+        return MINDA_E_IO;
+    }
+    if (!CreateDirectoryA(name, NULL)) {
+        return MINDA_E_IO;
+    }
+    if (strlen(name) + 1 > buflen) {
+        (void)RemoveDirectoryA(name);
+        return MINDA_E_LIMIT;
+    }
+    memcpy(buf, name, strlen(name) + 1);
+    for (char *p = buf; *p != '\0'; ++p) {
+        if (*p == '\\') {
+            *p = '/';
+        }
+    }
+    (void)tag;
     return MINDA_OK;
 #else
     const char *tmpdir = getenv("TMPDIR");

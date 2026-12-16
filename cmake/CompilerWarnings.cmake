@@ -7,9 +7,9 @@
 if(MSVC)
     set(MINDAISO_WARNING_FLAGS
         /W4
-        /permissive-
-        /Zc:__cplusplus
         /utf-8
+        $<$<COMPILE_LANGUAGE:CXX>:/permissive->
+        $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>
         $<$<COMPILE_LANGUAGE:CXX>:/EHsc>
     )
 else()
@@ -33,6 +33,5 @@ else()
         $<$<COMPILE_LANGUAGE:CXX>:-Wnon-virtual-dtor>
         $<$<COMPILE_LANGUAGE:CXX>:-Wold-style-cast>
         $<$<COMPILE_LANGUAGE:CXX>:-Woverloaded-virtual>
-        $<$<COMPILE_LANGUAGE:CXX>:-Wuseless-cast>
     )
 endif()

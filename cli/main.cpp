@@ -257,8 +257,9 @@ int cmd_list(const GlobalOptions &g, const std::string &path)
         return kExitError;
     }
     if (g.json) {
-        std::printf("{\"ok\":true,\"path\":\"%s\",\"count\":%zu,\"entries\":[",
-                    json_escape(path).c_str(), sink.entries.size());
+        std::printf("{\"ok\":true,\"path\":\"%s\",\"count\":%llu,\"entries\":[",
+                    json_escape(path).c_str(),
+                    static_cast<unsigned long long>(sink.entries.size()));
         bool first = true;
         for (const minda_entry_t &e : sink.entries) {
             std::printf("%s{\"path\":\"%s\",\"size\":%llu,\"dir\":%s,"

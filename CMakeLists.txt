@@ -34,6 +34,7 @@ option(MINDAISO_BUILD_GUI   "Build the Qt6/Qt5 GUI frontend"        OFF)
 option(MINDAISO_ENABLE_SANITIZERS
        "Build with AddressSanitizer + UndefinedBehaviorSanitizer"    OFF)
 option(MINDAISO_WERROR      "Treat compiler warnings as errors"      OFF)
+option(MINDAISO_BUILD_SHARED "Build libmindaiso as a shared library" OFF)
 
 # Dual-licensing: ON compiles the GPL converters + libisofs editor. OFF builds
 # an LGPL-only library (ISO + libarchive; no DAA/UIF/NRG/MDF/CDI/editing).
@@ -69,6 +70,14 @@ include(Sanitizers)
 # Applied by every target via mindaiso_apply_common_flags(<target>).
 function(mindaiso_apply_common_flags target)
     target_compile_options(${target} PRIVATE ${MINDAISO_WARNING_FLAGS})
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(${target} PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:-Wuseless-cast>)
+    endif()
+    if(MSVC)
+        target_compile_definitions(${target} PRIVATE
+            _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
+    endif()
     if(MINDAISO_WERROR)
         if(MSVC)
             target_compile_options(${target} PRIVATE /WX)
@@ -135,6 +144,7 @@ else()
 endif()
 message(STATUS "  Sanitizers ......... ${MINDAISO_ENABLE_SANITIZERS}")
 message(STATUS "  Warnings as errors . ${MINDAISO_WERROR}")
+message(STATUS "  Shared library ..... ${MINDAISO_BUILD_SHARED}")
 message(STATUS "  GPL module ......... ${MINDA_ENABLE_GPL}")
 message(STATUS "  System libarchive .. ${MINDAISO_USE_SYSTEM_LIBARCHIVE}")
 message(STATUS "  System libisofs .... ${MINDAISO_USE_SYSTEM_LIBISOFS}")

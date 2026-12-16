@@ -14,6 +14,7 @@
 #include "minda_internal.h"
 #include "eltorito.h"
 
+#include <ctype.h>
 #include <stdint.h>
 #include <sys/types.h>
 
@@ -70,7 +71,10 @@ static int path_join(char *out, size_t n, const char *a, const char *b)
     }
     size_t len = strlen(a);
     int m = snprintf(out, n, "%s%s%s", a,
-                     (len > 0 && a[len - 1] == '/') ? "" : "/", b);
+                     (len > 0 && (a[len - 1] == '/' || a[len - 1] == '\\'))
+                         ? ""
+                         : "/",
+                     b);
     return m > 0 && (size_t)m < n;
 }
 
@@ -156,13 +160,27 @@ static int ensure_parents(const char *path)
         return 0;
     }
     memcpy(tmp, path, strlen(path) + 1);
-    for (char *p = tmp + 1; *p != '\0'; ++p) {
-        if (*p != '/') {
+    char *start = tmp;
+#if defined(_WIN32)
+    if (isalpha((unsigned char)tmp[0]) && tmp[1] == ':') {
+        start = tmp + 2; /* skip the C: drive prefix */
+    } else if (tmp[0] == '\\' && tmp[1] == '\\') {
+        char *share = strchr(tmp + 2, '\\');
+        start = (share != NULL) ? share + 1 : tmp + strlen(tmp);
+    }
+#endif
+    char *p = start;
+    if (*p != '\0') {
+        ++p;
+    }
+    for (; *p != '\0'; ++p) {
+        if (*p != '/' && *p != '\\') {
             continue;
         }
+        char sep = *p;
         *p = '\0';
         int ok = ensure_dir(tmp);
-        *p = '/';
+        *p = sep;
         if (!ok) {
             return 0;
         }
@@ -413,14 +431,10 @@ static minda_status_t master_tree(const char *tree_dir, const char *iso_path,
         return minda_set_error(err, MINDA_E_IO, "isofs",
                                "cannot write the new image");
     }
-    if (rename(tmp, iso_path) != 0) {
-        /* Windows cannot replace an existing file with rename(). */
-        force_remove_file(iso_path);
-        if (rename(tmp, iso_path) != 0) {
-            force_remove_file(tmp);
-            return minda_set_error(err, MINDA_E_IO, "isofs",
-                                   "cannot replace '%s'", iso_path);
-        }
+    st = minda_replace_file(tmp, iso_path, err);
+    if (st != MINDA_OK) {
+        force_remove_file(tmp);
+        return st;
     }
     return MINDA_OK;
 }

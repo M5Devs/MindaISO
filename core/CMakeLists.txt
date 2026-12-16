@@ -75,6 +75,10 @@ target_include_directories(mindaiso_core_objs
             ${CMAKE_CURRENT_SOURCE_DIR}/src/floppy/fatfs
 )
 target_compile_definitions(mindaiso_core_objs PRIVATE MINDAISO_BUILDING_LIBRARY)
+if(MINDAISO_BUILD_SHARED)
+    target_compile_definitions(mindaiso_core_objs PRIVATE MINDAISO_SHARED)
+    set_target_properties(mindaiso_core_objs PROPERTIES C_VISIBILITY_PRESET hidden)
+endif()
 if(MINDA_ENABLE_GPL)
     target_compile_definitions(mindaiso_core_objs PRIVATE MINDA_ENABLE_GPL)
 endif()
@@ -109,6 +113,10 @@ if(MINDA_ENABLE_GPL)
     )
     target_compile_definitions(mindaiso_gpl_objs PRIVATE
         MINDAISO_BUILDING_LIBRARY MINDA_ENABLE_GPL)
+    if(MINDAISO_BUILD_SHARED)
+        target_compile_definitions(mindaiso_gpl_objs PRIVATE MINDAISO_SHARED)
+        set_target_properties(mindaiso_gpl_objs PROPERTIES C_VISIBILITY_PRESET hidden)
+    endif()
     if(NOT WIN32)
         target_compile_definitions(mindaiso_gpl_objs PRIVATE
             _FILE_OFFSET_BITS=64
@@ -125,7 +133,12 @@ if(MINDA_ENABLE_GPL)
     list(APPEND MINDAISO_LIB_OBJECTS $<TARGET_OBJECTS:mindaiso_gpl_objs>)
 endif()
 
-add_library(mindaiso_lib ${MINDAISO_LIB_OBJECTS})
+if(MINDAISO_BUILD_SHARED)
+    add_library(mindaiso_lib SHARED ${MINDAISO_LIB_OBJECTS})
+    target_compile_definitions(mindaiso_lib INTERFACE MINDAISO_SHARED)
+else()
+    add_library(mindaiso_lib STATIC ${MINDAISO_LIB_OBJECTS})
+endif()
 add_library(mindaiso::mindaiso ALIAS mindaiso_lib)
 
 target_include_directories(mindaiso_lib

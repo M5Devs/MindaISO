@@ -37,7 +37,10 @@ static int path_join(char *out, size_t n, const char *a, const char *b)
     }
     size_t len = strlen(a);
     int m = snprintf(out, n, "%s%s%s", a,
-                     (len > 0 && a[len - 1] == '/') ? "" : "/", b);
+                     (len > 0 && (a[len - 1] == '/' || a[len - 1] == '\\'))
+                         ? ""
+                         : "/",
+                     b);
     return m > 0 && (size_t)m < n;
 }
 

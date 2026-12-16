@@ -1,7 +1,7 @@
 /*
  * minda_util.c - small, dependency-free helpers used across libmindaiso.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: LGPL-3.0-or-later
  */
 #include "minda_internal.h"
 
@@ -161,8 +161,8 @@ minda_status_t minda_read_exact(FILE *fp, void *buf, size_t len, minda_error_t *
     }
     if (len != 0 && fread(buf, 1, len, fp) != len) {
         return minda_set_error(err, MINDA_E_CORRUPT, "read",
-                               "unexpected end of file (wanted %zu bytes)",
-                               len);
+                               "unexpected end of file (wanted %llu bytes)",
+                               (unsigned long long)len);
     }
     return MINDA_OK;
 }

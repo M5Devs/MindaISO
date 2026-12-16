@@ -40,6 +40,12 @@
 #define MINDA_FLOPPY_PATH 1024
 #define MINDA_FAT_PATH    512
 
+#if defined(_MSC_VER)
+#  define MINDA_S_ISDIR(m) (((m) & _S_IFMT) == _S_IFDIR)
+#else
+#  define MINDA_S_ISDIR(m) S_ISDIR(m)
+#endif
+
 /* ------------------------------------------------------------------ */
 /* Disk I/O shim                                                      */
 /* ------------------------------------------------------------------ */
@@ -60,6 +66,7 @@ typedef struct {
 #  define MINDA_TLS _Thread_local
 #endif
 
+static MINDA_TLS minda_floppy_ctx_t g_floppy_ctx_storage;
 static MINDA_TLS minda_floppy_ctx_t *g_floppy_ctx;
 
 #if defined(_WIN32)
@@ -175,7 +182,8 @@ static minda_status_t floppy_open_raw(const char *path, int writable,
     }
     m->ctx.writable = writable;
     floppy_lock();
-    g_floppy_ctx = &m->ctx;
+    g_floppy_ctx_storage = m->ctx;
+    g_floppy_ctx = &g_floppy_ctx_storage;
     return MINDA_OK;
 }
 
@@ -440,7 +448,42 @@ static int host_exists(const char *path)
 static int host_is_dir(const char *path)
 {
     struct stat st;
-    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+    return stat(path, &st) == 0 && MINDA_S_ISDIR(st.st_mode);
+}
+
+#if defined(_WIN32)
+static int is_drive_prefix(const char *path)
+{
+    return path[0] != '\0' && path[1] == ':' &&
+           ((path[0] >= 'A' && path[0] <= 'Z') ||
+            (path[0] >= 'a' && path[0] <= 'z'));
+}
+#endif
+
+static char *last_host_sep(char *path)
+{
+    char *slash = strrchr(path, '/');
+#if defined(_WIN32)
+    char *backslash = strrchr(path, '\\');
+    if (backslash != NULL && (slash == NULL || backslash > slash)) {
+        slash = backslash;
+    }
+    if (slash == path + 2 && is_drive_prefix(path)) {
+        return NULL; /* C:\ is the filesystem root, not a parent to create */
+    }
+#endif
+    return slash;
+}
+
+static int host_join(char *out, size_t n, const char *dir, const char *name)
+{
+    size_t len = strlen(dir);
+    int m = snprintf(out, n, "%s%s%s", dir,
+                     (len > 0 && (dir[len - 1] == '/' || dir[len - 1] == '\\'))
+                         ? ""
+                         : "/",
+                     name);
+    return m > 0 && (size_t)m < n;
 }
 
 static void remove_host_file(const char *path)
@@ -467,7 +510,7 @@ static int ensure_host_dir(const char *path)
         return 0;
     }
     memcpy(parent, path, strlen(path) + 1);
-    char *slash = strrchr(parent, '/');
+    char *slash = last_host_sep(parent);
     if (slash != NULL && slash != parent) {
         *slash = '\0';
         if (!ensure_host_dir(parent)) {
@@ -484,7 +527,12 @@ static int ensure_host_parents(const char *path)
         return 0;
     }
     memcpy(parent, path, strlen(path) + 1);
-    char *slash = strrchr(parent, '/');
+#if defined(_WIN32)
+    if (is_drive_prefix(parent) && parent[2] == '\0') {
+        return 1;
+    }
+#endif
+    char *slash = last_host_sep(parent);
     if (slash == NULL || slash == parent) {
         return 1;
     }
@@ -509,8 +557,7 @@ static minda_status_t host_iterate(const char *dir, host_iter_fn fn, void *user)
 {
 #if defined(_WIN32)
     char pattern[MINDA_FLOPPY_PATH];
-    int m = snprintf(pattern, sizeof pattern, "%s/*", dir);
-    if (m <= 0 || (size_t)m >= sizeof pattern) {
+    if (!host_join(pattern, sizeof pattern, dir, "*")) {
         return MINDA_E_LIMIT;
     }
     WIN32_FIND_DATAA fd;
@@ -524,8 +571,7 @@ static minda_status_t host_iterate(const char *dir, host_iter_fn fn, void *user)
             continue;
         }
         char full[MINDA_FLOPPY_PATH];
-        m = snprintf(full, sizeof full, "%s/%s", dir, fd.cFileName);
-        if (m <= 0 || (size_t)m >= sizeof full) {
+        if (!host_join(full, sizeof full, dir, fd.cFileName)) {
             st = MINDA_E_LIMIT;
             break;
         }
@@ -549,8 +595,7 @@ static minda_status_t host_iterate(const char *dir, host_iter_fn fn, void *user)
             continue;
         }
         char full[MINDA_FLOPPY_PATH];
-        int m = snprintf(full, sizeof full, "%s/%s", dir, e->d_name);
-        if (m <= 0 || (size_t)m >= sizeof full) {
+        if (!host_join(full, sizeof full, dir, e->d_name)) {
             st = MINDA_E_LIMIT;
             break;
         }
@@ -558,7 +603,7 @@ static minda_status_t host_iterate(const char *dir, host_iter_fn fn, void *user)
         if (stat(full, &sb) != 0) {
             continue;
         }
-        st = fn(e->d_name, full, S_ISDIR(sb.st_mode), user);
+        st = fn(e->d_name, full, MINDA_S_ISDIR(sb.st_mode), user);
         if (st != MINDA_OK) {
             break;
         }
