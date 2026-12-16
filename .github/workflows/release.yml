@@ -1,0 +1,192 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  linux-release:
+    name: Linux release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config \
+            libarchive-dev libisofs-dev libburn-dev liblzma-dev zlib1g-dev \
+            qt6-base-dev
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DMINDAISO_BUILD_GUI=ON \
+            -DMINDAISO_BUILD_TESTS=ON \
+            -DMINDAISO_WERROR=ON \
+            -DMINDA_ENABLE_GPL=ON \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Qt5=ON
+          cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          DIST="dist/MindaISO-${VERSION}-linux-x86_64"
+          mkdir -p "$DIST/lib" "$DIST/include" artifacts
+          strip build/cli/mindaiso build/gui/MindaISO-GUI
+          cp build/cli/mindaiso "$DIST/"
+          cp build/gui/MindaISO-GUI "$DIST/"
+          cp build/core/libmindaiso.a "$DIST/lib/"
+          cp core/include/mindaiso.h "$DIST/include/"
+          cp README.md LICENSE "$DIST/"
+          tar -C dist -czf "artifacts/MindaISO-${VERSION}-linux-x86_64.tar.gz" \
+            "MindaISO-${VERSION}-linux-x86_64"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: artifacts/*
+          if-no-files-found: error
+
+  windows-release:
+    name: Windows release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-libarchive
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-xz
+            mingw-w64-ucrt-x86_64-qt6-base
+            zip
+
+      - name: Configure (GPL if libisofs is available, otherwise LGPL)
+        run: |
+          set -euo pipefail
+          GPL=OFF
+          if pacman -Si mingw-w64-ucrt-x86_64-libisofs >/dev/null 2>&1; then
+            pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-libisofs
+            if pacman -Si mingw-w64-ucrt-x86_64-libburn >/dev/null 2>&1; then
+              pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-libburn
+            fi
+            if [ -f "$MINGW_PREFIX/include/libisofs/libisofs.h" ] && \
+               [ -f "$MINGW_PREFIX/include/libburn/libburn.h" ]; then
+              GPL=ON
+            fi
+          fi
+          PREFIX_WIN="$(cygpath -w "$MINGW_PREFIX")"
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PREFIX_WIN" \
+            -DMINDAISO_BUILD_GUI=ON \
+            -DMINDAISO_BUILD_TESTS=ON \
+            -DMINDAISO_WERROR=OFF \
+            -DMINDA_ENABLE_GPL=$GPL
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package with Qt runtime
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          DIST="dist/MindaISO-${VERSION}-windows-x86_64"
+          mkdir -p "$DIST" artifacts
+          cp build/gui/MindaISO-GUI.exe "$DIST/"
+          cp build/cli/mindaiso.exe "$DIST/"
+          cp README.md LICENSE "$DIST/"
+
+          if ! command -v windeployqt6 >/dev/null 2>&1 && \
+             ! command -v windeployqt >/dev/null 2>&1; then
+            pacman -S --needed --noconfirm \
+              mingw-w64-ucrt-x86_64-qt6-tools || true
+          fi
+          WINDEPLOYQT="$(command -v windeployqt6 || command -v windeployqt || true)"
+          if [ -n "$WINDEPLOYQT" ]; then
+            "$WINDEPLOYQT" --release --no-translations --no-opengl-sw \
+              "$DIST/MindaISO-GUI.exe"
+          else
+            echo "windeployqt not found; relying on ldd/plugin fallback"
+          fi
+
+          # windeployqt handles Qt, but libarchive/libisofs and the MinGW
+          # runtime still need to be copied for a portable zip.
+          for pattern in 'libarchive*.dll' 'libisofs*.dll' 'libburn*.dll' \
+                         'liblzma*.dll' 'libzstd*.dll' 'libbz2*.dll' \
+                         'liblz4*.dll' 'libzlib*.dll' 'zlib*.dll' \
+                         'libgcc_s_*.dll' 'libstdc++-6.dll' 'libwinpthread-1.dll'; do
+            cp "$MINGW_PREFIX"/bin/$pattern "$DIST/" 2>/dev/null || true
+          done
+          for dll in $(ldd "$DIST/MindaISO-GUI.exe" "$DIST/mindaiso.exe" \
+                       | awk '{print $3}' \
+                       | grep -E "^${MINGW_PREFIX}/bin/" | sort -u); do
+            cp "$dll" "$DIST/"
+          done
+
+          if [ ! -d "$DIST/platforms" ]; then
+            for plugins in "$MINGW_PREFIX/share/qt6/plugins" \
+                           "$MINGW_PREFIX/lib/qt6/plugins"; do
+              if [ -d "$plugins/platforms" ]; then
+                cp -r "$plugins"/* "$DIST/"
+                break
+              fi
+            done
+          fi
+
+          cd dist
+          zip -r "../artifacts/MindaISO-${VERSION}-windows-x86_64.zip" \
+            "MindaISO-${VERSION}-windows-x86_64"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: artifacts/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [linux-release, windows-release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: artifacts
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: MindaISO ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: artifacts/*

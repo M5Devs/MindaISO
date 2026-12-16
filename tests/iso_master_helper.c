@@ -16,6 +16,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#if defined(_MSC_VER)
+#  define MINDA_S_ISDIR(m) (((m) & _S_IFMT) == _S_IFDIR)
+#else
+#  define MINDA_S_ISDIR(m) S_ISDIR(m)
+#endif
+
+static const char *host_basename(const char *path)
+{
+    const char *base = path;
+    for (; *path != '\0'; ++path) {
+        if (*path == '/' || *path == '\\') {
+            base = path + 1;
+        }
+    }
+    return base;
+}
+
 int minda_test_master_iso(const char *iso_path, const char *const *host_paths,
                           int count);
 int minda_test_master_bootable_iso(const char *iso_path,
@@ -41,9 +58,8 @@ static int master_common(const char *iso_path, const char *const *host_paths,
             iso_image_unref(image);
             return -2;
         }
-        if (S_ISDIR(st.st_mode)) {
-            const char *base = strrchr(host_paths[i], '/');
-            base = (base != NULL) ? base + 1 : host_paths[i];
+        if (MINDA_S_ISDIR(st.st_mode)) {
+            const char *base = host_basename(host_paths[i]);
             IsoDir *sub = NULL;
             if (iso_tree_add_new_dir(root, base, &sub) <= 0 || sub == NULL ||
                 iso_tree_add_dir_rec(image, sub, host_paths[i]) <= 0) {

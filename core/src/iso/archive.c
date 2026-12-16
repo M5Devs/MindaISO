@@ -84,6 +84,17 @@ static int is_safe_relative(const char *p)
     return 1;
 }
 
+#if defined(_WIN32)
+static void to_forward_slashes(char *path)
+{
+    for (; *path != '\0'; ++path) {
+        if (*path == '\\') {
+            *path = '/';
+        }
+    }
+}
+#endif
+
 static int ensure_dir(const char *path)
 {
     if (path == NULL || path[0] == '\0') {
@@ -129,7 +140,6 @@ minda_status_t minda_archive_list(const char *iso_path,
 
     struct archive_entry *entry;
     minda_status_t st = MINDA_OK;
-    uint64_t count = 0;
     while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
         const char *path = normalize_path(archive_entry_pathname(entry));
         if (path[0] == '\0' || strcmp(path, ".") == 0) {
@@ -160,10 +170,10 @@ minda_status_t minda_archive_list(const char *iso_path,
         e.size = (uint64_t)archive_entry_size(entry);
         e.mtime_unix = (int64_t)archive_entry_mtime(entry);
 
-        mode_t ft = archive_entry_filetype(entry);
-        if (ft == AE_IFDIR) {
+        unsigned int ft = (unsigned int)archive_entry_filetype(entry);
+        if (ft == (unsigned int)AE_IFDIR) {
             e.flags |= MINDA_ENTRY_DIR;
-        } else if (ft == AE_IFLNK) {
+        } else if (ft == (unsigned int)AE_IFLNK) {
             e.flags |= MINDA_ENTRY_SYMLINK;
         }
         const char *base = strrchr(e.path, '/');
@@ -180,7 +190,6 @@ minda_status_t minda_archive_list(const char *iso_path,
         if (st != MINDA_OK) {
             break;
         }
-        ++count;
     }
     if (st == MINDA_OK && archive_errno(a) != 0 &&
         archive_error_string(a) != NULL) {
@@ -266,7 +275,6 @@ minda_status_t minda_archive_extract(const char *iso_path, const char *dest_dir,
     }
 
     minda_status_t st = MINDA_OK;
-    uint64_t count = 0;
     struct archive_entry *entry;
     while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
         const char *path = normalize_path(archive_entry_pathname(entry));
@@ -290,6 +298,9 @@ minda_status_t minda_archive_extract(const char *iso_path, const char *dest_dir,
             break;
         }
         (void)snprintf(full, need, "%s/%s", dest_dir, path);
+#if defined(_WIN32)
+        to_forward_slashes(full);
+#endif
         archive_entry_set_pathname(entry, full);
 
         if (archive_write_header(ext, entry) != ARCHIVE_OK) {
@@ -305,7 +316,6 @@ minda_status_t minda_archive_extract(const char *iso_path, const char *dest_dir,
         }
         (void)archive_write_finish_entry(ext);
         free(full);
-        ++count;
     }
     if (st == MINDA_OK && archive_errno(a) != 0 &&
         archive_error_string(a) != NULL) {

@@ -27,6 +27,10 @@ target_link_libraries(mindaiso_tests PRIVATE
     ZLIB::ZLIB)
 target_compile_features(mindaiso_tests PRIVATE cxx_std_20)
 mindaiso_apply_common_flags(mindaiso_tests)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    # GCC 14's -Wnull-dereference false-positives inside libstdc++ <streambuf>.
+    target_compile_options(mindaiso_tests PRIVATE -Wno-null-dereference)
+endif()
 
 # Filesystem-level tests need the libisofs editor, so they only build when the
 # GPL module is enabled. The test itself masters its fixtures with libisofs.

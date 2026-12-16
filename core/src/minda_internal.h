@@ -77,6 +77,11 @@ minda_status_t minda_out_truncate(minda_out_t *out, uint64_t size,
 /* keep=0 removes the partially written file. */
 minda_status_t minda_out_close(minda_out_t *out, int keep, minda_error_t *err);
 
+/* Replace dst with src. Handles Windows replace semantics and cross-device
+ * moves by copying next to dst first. */
+minda_status_t minda_replace_file(const char *src, const char *dst,
+                                  minda_error_t *err);
+
 /* Create a unique temp file path (file is created empty). */
 minda_status_t minda_temp_path(const char *prefix, char *buf, size_t buflen);
 minda_status_t minda_temp_dir(const char *prefix, char *buf, size_t buflen);

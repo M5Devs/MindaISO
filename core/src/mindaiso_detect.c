@@ -13,7 +13,7 @@
  *   MDF     : companion ".mds" begins with "MEDIA DESCRIPTOR".
  *   BIN/CUE : companion ".cue" sheet, or raw 2352-byte sector sync.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: LGPL-3.0-or-later
  */
 #include "minda_internal.h"
 
